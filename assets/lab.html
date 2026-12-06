@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Liquid Glass 材质测试台</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="liquid-glass.css">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 12px 10px;
+    font-family: var(--lg-font);
+    background: #e5e5ea;
+    color: #1c1c1e;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #141416; color: #f2f2f7; }
+  }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 36px;
+    margin-bottom: 10px;
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  .status-bar code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgba(120, 120, 128, .16);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, 340px);
+    gap: 10px;
+    width: max-content;
+  }
+
+  /* 每个格子：340x220 relative + overflow:hidden，绝不加 transform */
+  .cell {
+    position: relative;
+    width: 340px;
+    height: 220px;
+    overflow: hidden;
+    border-radius: 14px;
+  }
+  .cell-tag {
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    z-index: 3;
+    font-size: 11px;
+    line-height: 1.2;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, .52);
+    color: #fff;
+    pointer-events: none;
+  }
+
+  /* 5 种测试背景 */
+  .bg-stripes {
+    background: repeating-linear-gradient(90deg, #111 0 8px, #fff 8px 16px);
+  }
+  .bg-text {
+    background: #fff;
+    color: #1c1c1e;
+    padding: 16px 14px;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  @media (prefers-color-scheme: dark) {
+    .bg-text { background: #1c1c1e; color: #f2f2f7; }
+  }
+  .bg-photo {
+    background:
+      radial-gradient(circle at 22% 28%, #ff3b30 0%, transparent 45%),
+      radial-gradient(circle at 76% 24%, #007aff 0%, transparent 48%),
+      radial-gradient(circle at 52% 78%, #34c759 0%, transparent 50%),
+      radial-gradient(circle at 86% 80%, #ff9500 0%, transparent 42%),
+      linear-gradient(135deg, #5856d6 0%, #af52de 50%, #ff2d55 100%);
+    color: #fff;
+    padding: 28px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .bg-photo strong { font-size: 20px; text-shadow: 0 1px 4px rgba(0, 0, 0, .45); }
+  .bg-photo span { font-size: 13px; opacity: .92; text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+  .bg-solid-light { background: #f2f2f7; }
+  .bg-solid-black { background: #000; }
+
+  /* 居中挂载玻璃控件（不用 transform，避免影响 backdrop-filter 采样） */
+  .center-slot {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    z-index: 2;
+  }
+
+  /* 5 种形状 */
+  .shape-circle {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+  }
+  .shape-circle svg { width: 20px; height: 20px; fill: currentColor; }
+
+  .shape-pill {
+    width: 120px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .shape-tabbar {
+    width: 300px;
+    height: 62px;
+    display: flex;
+    align-items: center;
+    padding: 4px;
+  }
+  .shape-tabbar .tab-item {
+    flex: 1;
+    height: 54px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 10px;
+    font-weight: 500;
+    border-radius: 9999px;
+  }
+  .shape-tabbar .tab-item.active {
+    background: rgba(120, 120, 128, .16);
+    color: #007aff;
+  }
+  @media (prefers-color-scheme: dark) {
+    .shape-tabbar .tab-item.active {
+      background: rgba(120, 120, 128, .32);
+      color: #0a84ff;
+    }
+  }
+  .shape-tabbar svg { width: 20px; height: 20px; fill: currentColor; }
+
+  .shape-panel {
+    width: 260px;
+    height: 160px;
+    --lg-radius: 34px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .shape-panel .title { font-size: 17px; font-weight: 600; }
+  .shape-panel .sub { font-size: 13px; opacity: .75; }
+
+  /* 第 5 列：零位移对照（保留滤镜链，参数全置零且无 tint/光泽/色散） */
+  .shape-neutral {
+    width: 120px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 600;
+    --lg-refract: 0;
+    --lg-dispersion: 0;
+    --lg-blur: 0px;
+    --lg-spec: 0;
+    --lg-edge: transparent;
+    --lg-tint: transparent;
+    --lg-saturate: 1;
+    --lg-shadow: none;
+    background: none;
+    outline: 1.5px solid #007aff;
+  }
+  .shape-neutral::before,
+  .shape-neutral::after { display: none; }
+</style>
+</head>
+<body>
+  <div class="status-bar">
+    <div>
+      <strong>Liquid Glass 材质测试台</strong>
+      <span style="margin-left:12px">supportsRefraction: <code id="supVal">-</code></span>
+      <span style="margin-left:8px">config.refraction: <code id="cfgVal">-</code></span>
+      <label style="margin-left:16px">透明度 <input type="range" id="opDbg" min="0" max="100" value="0" style="width:90px;vertical-align:middle"> <code id="opVal">0%</code></label>
+      <label style="margin-left:12px">色散 <input type="range" id="dispDbg" min="0" max="12" step="0.5" value="6.5" style="width:90px;vertical-align:middle"> <code id="dispVal">0.065</code></label>
+    </div>
+    <div style="opacity:.7">5 背景 × 5 形状 · 默认 regular (iOS 27) · URL 加 <code>?fallback=1</code> 测降级</div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+<script src="liquid-glass.js"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  if (params.get("fallback") === "1") {
+    window.LiquidGlass.config.refraction = false;
+  }
+  document.getElementById("supVal").textContent = String(window.LiquidGlass.supportsRefraction);
+  document.getElementById("cfgVal").textContent = String(window.LiquidGlass.config.refraction);
+
+  var bgs = [
+    { cls: "bg-stripes", name: "8px 黑白条纹", html: "" },
+    {
+      cls: "bg-text",
+      name: "中英文正文",
+      html: "Liquid Glass 液态玻璃材质会在控件边缘产生透镜折射，弯曲并压缩背后内容，而中心保持近乎清透。" +
+            "Refraction along the curved bezel bends underlying typography while keeping the interior legible. " +
+            "0123456789 ABCDEFG abcdefg 中文字体排版测试行。"
+    },
+    {
+      cls: "bg-photo",
+      name: "彩色照片感",
+      html: "<strong>Today · 今日精选</strong><span>Apple Design Awards · iOS 27 Liquid Glass Optics</span>"
+    },
+    { cls: "bg-solid-light", name: "纯色 #F2F2F7", html: "" },
+    { cls: "bg-solid-black", name: "纯黑 #000000", html: "", onDark: true }
+  ];
+
+  var shapes = [
+    {
+      name: "44 圆钮",
+      make: function (onDark) {
+        return '<button class="lg-glass lg-pressable shape-circle' + (onDark ? ' lg-on-dark' : '') + '" aria-label="返回">' +
+          '<svg viewBox="0 0 24 24"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+          '</button>';
+      }
+    },
+    {
+      name: "120×44 胶囊",
+      make: function (onDark) {
+        return '<button class="lg-glass lg-pressable shape-pill' + (onDark ? ' lg-on-dark' : '') + '">编辑</button>';
+      }
+    },
+    {
+      name: "300×62 Tab Bar",
+      make: function (onDark) {
+        return '<nav class="lg-glass shape-tabbar' + (onDark ? ' lg-on-dark' : '') + '" aria-label="测试标签">' +
+          '<span class="tab-item active"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg>主页</span>' +
+          '<span class="tab-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/></svg>最近</span>' +
+          '<span class="tab-item"><svg viewBox="0 0 24 24"><path d="M6 4h9l5 5v11a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2"/></svg>文件</span>' +
+          '<span class="tab-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M5 19.5c.8-3.2 3.4-5 7-5s6.2 1.8 7 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>我的</span>' +
+          '</nav>';
+      }
+    },
+    {
+      name: "260×160 面板 r=34",
+      make: function (onDark) {
+        return '<div class="lg-glass lg-squircle shape-panel' + (onDark ? ' lg-on-dark' : '') + '">' +
+          '<div class="title">面板标题</div>' +
+          '<div class="sub">中心应无错位，仅边缘带产生折射与轻微色散</div>' +
+          '</div>';
+      }
+    },
+    {
+      name: "零位移对照",
+      make: function (onDark) {
+        return '<div class="lg-glass shape-neutral' + (onDark ? ' lg-on-dark' : '') + '" style="color:' + (onDark ? '#fff' : '#007aff') + '">对照</div>';
+      }
+    }
+  ];
+
+  var grid = document.getElementById("grid");
+  bgs.forEach(function (bg) {
+    shapes.forEach(function (sh) {
+      var cell = document.createElement("div");
+      cell.className = "cell " + bg.cls;
+      cell.innerHTML =
+        bg.html +
+        '<span class="cell-tag">' + bg.name + ' · ' + sh.name + '</span>' +
+        '<div class="center-slot">' + sh.make(bg.onDark) + '</div>';
+      grid.appendChild(cell);
+    });
+  });
+
+  window.LiquidGlass.mountAll(document);
+
+  var opDbg = document.getElementById("opDbg");
+  var opVal = document.getElementById("opVal");
+  var dispDbg = document.getElementById("dispDbg");
+  var dispVal = document.getElementById("dispVal");
+  opDbg.addEventListener("input", function () {
+    var t = opDbg.value / 100;
+    opVal.textContent = opDbg.value + "%";
+    window.LiquidGlass.setOpacity(t);
+  });
+  dispDbg.addEventListener("input", function () {
+    var v = (Number(dispDbg.value) / 100).toFixed(3);
+    dispVal.textContent = v;
+    document.querySelectorAll(".lg-glass:not(.shape-neutral)").forEach(function (el) {
+      el.style.setProperty("--lg-dispersion", v);
+    });
+    window.LiquidGlass.refreshAll();
+  });
+})();
+</script>
+</body>
+</html>

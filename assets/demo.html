@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<title>Liquid Glass Demo · iOS 26/27</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="liquid-glass.css">
+<style>
+  html { -webkit-text-size-adjust: 100%; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--lg-font);
+    -webkit-font-smoothing: antialiased;
+    background: #f2f2f7;
+    color: #1c1c1e;
+    min-height: 100dvh;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #000; color: #f2f2f7; }
+  }
+
+  /* 手机框：在桌面上看时居中成一台 iPhone，在手机上铺满 */
+  .stage { display: flex; justify-content: center; padding: 24px 0; }
+  .phone {
+    position: relative;
+    width: 402px;
+    height: 874px;
+    border-radius: 55px;
+    overflow: hidden;
+    background: #f2f2f7;
+    box-shadow: 0 0 0 12px #1c1c1e, 0 30px 80px rgba(0,0,0,.35);
+  }
+  @media (prefers-color-scheme: dark) {
+    .phone { background: #000; }
+  }
+  @media (max-width: 480px) {
+    .stage { padding: 0; }
+    .phone { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }
+  }
+
+  /* 滚动内容：铺满全屏，在玻璃下滚动 */
+  .scroller {
+    position: absolute; inset: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+  }
+  .scroller::-webkit-scrollbar { display: none; }
+  .content { padding: 110px 16px 160px; }  /* 导航栏底 102 + 8 */
+
+  /* 大标题 */
+  .large-title {
+    font-size: 34px; font-weight: 700; letter-spacing: .4px;
+    margin: 0 0 16px 4px;
+  }
+
+  /* inset grouped 列表 */
+  .group { margin: 0 0 28px; }
+  .group h2 {
+    font-size: 13px; font-weight: 400; color: rgba(60,60,67,.6);
+    margin: 0 4px 7px; text-transform: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    .group h2 { color: rgba(235,235,245,.6); }
+  }
+  .card {
+    background: #fff;
+    border-radius: 26px;
+    overflow: hidden;
+  }
+  @media (prefers-color-scheme: dark) { .card { background: #1c1c1e; } }
+  .row {
+    display: flex; align-items: center; gap: 12px;
+    min-height: 52px; padding: 8px 16px;
+    position: relative;
+  }
+  .row + .row::before {
+    content: ""; position: absolute; top: 0; left: 61px; right: 0;
+    height: .5px; background: rgba(60,60,67,.29);
+  }
+  @media (prefers-color-scheme: dark) {
+    .row + .row::before { background: rgba(84,84,88,.65); }
+  }
+  .glyph {
+    width: 29px; height: 29px; border-radius: 7px; flex: none;
+    display: grid; place-items: center; color: #fff;
+  }
+  .glyph svg { width: 17px; height: 17px; fill: currentColor; }
+  .row .label { font-size: 17px; flex: 1; }
+  .row .value { font-size: 17px; color: rgba(60,60,67,.6); }
+  @media (prefers-color-scheme: dark) { .row .value { color: rgba(235,235,245,.6); } }
+  .chevron { width: 8px; height: 13px; opacity: .3; }
+
+  /* 高对比测试背景：条纹 + 照片块，折射只有在这里才看得出来 */
+  .testbg {
+    height: 220px; border-radius: 26px; margin-bottom: 20px;
+    background:
+      linear-gradient(90deg, #ff3b30 0 12%, #ff9500 0 24%, #ffcc00 0 36%,
+        #34c759 0 48%, #007aff 0 60%, #5856d6 0 72%, #af52de 0 84%, #1c1c1e 0 100%);
+    position: relative; overflow: hidden;
+  }
+  .testbg::after {
+    content: "高对比条纹 · 折射测试";
+    position: absolute; left: 16px; bottom: 12px;
+    color: #fff; font-size: 13px; font-weight: 600;
+    text-shadow: 0 1px 2px rgba(0,0,0,.5);
+  }
+
+  /* 滚动边缘渐进模糊（iOS 27 Scroll Edge Effect） */
+  .nav-scroll-edge {
+    position: absolute; top: 0; left: 0; right: 0; height: 116px; z-index: 4;
+    opacity: 0;
+  }
+  /* 开关滑块：静止实心白胶囊，按住/拖动变透明玻璃透镜 */
+  .toggle { touch-action: none; transition: background-color .22s ease-out; }
+  .knob { transform-origin: center center; }
+  .knob .lg-glass { transition: background-color .16s ease-out, box-shadow .16s ease-out; }
+  .knob.is-lens .lg-glass {
+    --lg-tint: rgba(255,255,255,.14);
+    --lg-blur: 0.5px;
+    --lg-refract: 14;
+    box-shadow: 0 4px 12px rgba(0,0,0,.18);
+  }
+
+  /* 顶部浮动导航（浮动玻璃按钮） */
+  .nav {
+    position: absolute; top: 58px; left: 16px; right: 16px;  /* 安全区 62 下方，与灵动岛机型实测对齐 ≈ */
+    display: flex; justify-content: space-between; align-items: center;
+    z-index: 5;
+  }
+  .nav .lg-glass { height: 44px; display: flex; align-items: center; padding: 0 4px; }
+  .icon-btn {
+    width: 44px; height: 44px; display: grid; place-items: center;
+    background: none; border: 0; color: inherit; padding: 0;
+  }
+  .icon-btn svg { width: 22px; height: 22px; fill: currentColor; }
+
+  /* ---------- 浮动 Tab Bar ---------- */
+  .dock {
+    position: absolute; left: 16px; right: 16px; bottom: 28px;
+    display: flex; gap: 10px; align-items: flex-end; justify-content: space-between; z-index: 5;
+  }
+  .tabbar {
+    flex: none; height: 62px;
+    display: flex; align-items: center; padding: 4px;
+  }
+  .tab[hidden], .droplet[hidden] { display: none !important; }
+  .tab {
+    flex: 1; height: 54px; border: 0; background: none; color: inherit;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; font-size: 10px; font-weight: 500; position: relative; z-index: 1;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tab svg { width: 24px; height: 24px; fill: currentColor; }
+  .tab[aria-selected="true"] { color: #007aff; }
+  /* 液滴：选中指示器，弹簧滑动 */
+  .droplet {
+    position: absolute; top: 4px; height: 54px; border-radius: 9999px;
+    background: rgba(120,120,128,.16); z-index: 0; pointer-events: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    .droplet { background: rgba(120,120,128,.32); }
+  }
+  .search-btn { width: 62px; height: 62px; display: grid; place-items: center; flex: none;
+    border: 0; padding: 0; color: inherit; }  /* 不重置会带浏览器默认按钮边框，看起来像一圈黑环 */
+  .search-btn svg { width: 24px; height: 24px; fill: currentColor; }
+
+  /* ---------- 控件行 ---------- */
+  .controls { display: flex; flex-direction: column; gap: 14px; }
+  .ctrl-row {
+    display: flex; align-items: center; justify-content: space-between;
+    min-height: 44px; gap: 12px;
+  }
+  .ctrl-row .name { font-size: 17px; }
+
+  /* 开关 */
+  .toggle { width: 63px; height: 28px; border-radius: 9999px; border: 0; padding: 2px;
+    background: rgba(120,120,128,.32); position: relative; flex: none; }
+  .toggle[aria-checked="true"] { background: #34c759; }
+  .knob { position: absolute; top: 2px; left: 2px; width: 39px; height: 24px; }
+  .knob .lg-glass { display: block; width: 100%; height: 100%; border-radius: 9999px;
+    --lg-tint: rgba(255,255,255,.96); box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+
+  /* 滑块 */
+  .slider { flex: 1; height: 44px; position: relative; touch-action: none; }
+  .track { position: absolute; left: 0; right: 0; top: 19px; height: 6px;
+    border-radius: 9999px; background: rgba(120,120,128,.24); }
+  .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: #007aff; }
+  .thumb { position: absolute; top: 7px; width: 30px; height: 30px; margin-left: -15px; }
+
+  /* 按钮展开成工具栏 */
+  .expand-host { height: 52px; position: relative; }
+  .pill-btn { height: 50px; padding: 0 22px; border: 0; color: inherit;
+    font-size: 17px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .toolbar-expanded {
+    position: absolute; inset: 0 auto 0 0; height: 50px;
+    display: flex; align-items: center; padding: 0 6px; gap: 2px;
+  }
+  .toolbar-expanded[hidden] { display: none; }  /* display:flex 会盖过 hidden 属性 */
+  .toolbar-expanded .icon-btn { width: 46px; }
+
+  /* 透明度滑块面板 */
+  .panel {
+    position: absolute; left: 16px; right: 16px; top: 110px; z-index: 6;
+    padding: 14px 16px; display: none;
+  }
+  .panel.show { display: block; }
+  .panel label { font-size: 13px; color: rgba(60,60,67,.6); display: flex;
+    justify-content: space-between; margin-bottom: 6px; }
+  .panel input[type=range] { width: 100%; accent-color: #007aff; }
+
+  button { font-family: inherit; -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation; user-select: none; }
+</style>
+</head>
+<body>
+<div class="stage">
+<div class="phone" id="phone">
+
+  <!-- 顶部渐进模糊滚动边缘（iOS 27 Scroll Edge Effect） -->
+  <div class="lg-scroll-edge-top nav-scroll-edge" id="navScrollEdge" aria-hidden="true"></div>
+
+  <!-- 顶部浮动导航 -->
+  <div class="nav">
+    <div class="lg-glass lg-pressable" style="border-radius:9999px">
+      <button class="icon-btn" aria-label="返回">
+        <svg viewBox="0 0 24 24"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="lg-glass lg-pressable" style="border-radius:9999px">
+      <button class="icon-btn" id="more" aria-label="更多">
+        <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- 透明度滑块（iOS 27） -->
+  <div class="lg-glass lg-squircle panel" id="panel">
+    <label>玻璃透明度 <span id="opLabel">默认</span></label>
+    <input type="range" id="opSlider" min="0" max="100" value="0"
+           aria-label="玻璃透明度，0 为超清透，100 为完全着色">
+  </div>
+
+  <div class="scroller" id="scroller">
+    <div class="content">
+      <h1 class="large-title">资料库</h1>
+
+      <div class="testbg lg-squircle"></div>
+
+      <section class="group">
+        <h2>外观</h2>
+        <div class="card lg-squircle">
+          <div class="row">
+            <span class="glyph" style="background:#007aff"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2v14a7 7 0 0 1 0-14z"/></svg></span>
+            <span class="label">深色模式</span>
+            <span class="value">自动</span>
+            <svg class="chevron" viewBox="0 0 8 13"><path d="M1 1l6 5.5L1 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="row">
+            <span class="glyph" style="background:#af52de"><svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm2 5h12v2H6zm3 5h6v2H9z"/></svg></span>
+            <span class="label">文字大小</span>
+            <span class="value">标准</span>
+            <svg class="chevron" viewBox="0 0 8 13"><path d="M1 1l6 5.5L1 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2>控件</h2>
+        <div class="card lg-squircle" style="padding:6px 16px 14px">
+          <div class="controls">
+            <div class="ctrl-row">
+              <span class="name">飞行模式</span>
+              <button class="toggle" id="toggle" role="switch" aria-checked="false" aria-label="飞行模式">
+                <span class="knob"><span class="lg-glass"></span></span>
+              </button>
+            </div>
+            <div class="ctrl-row">
+              <span class="name">亮度</span>
+              <div class="slider" id="slider">
+                <div class="track"><div class="fill" id="fill"></div></div>
+                <div class="thumb" id="thumb"><div class="lg-glass" style="width:30px;height:30px"></div></div>
+              </div>
+            </div>
+            <div class="ctrl-row">
+              <div class="expand-host" id="expandHost">
+                <button class="lg-glass lg-pressable pill-btn" id="pillBtn">编辑</button>
+                <div class="lg-glass toolbar-expanded" id="toolbar" hidden>
+                  <button class="icon-btn" aria-label="复制"><svg viewBox="0 0 24 24"><path d="M8 8h11v12H8z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 16V4h11" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+                  <button class="icon-btn" aria-label="共享"><svg viewBox="0 0 24 24"><path d="M12 14V4m0 0 4 4m-4-4-4 4M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                  <button class="icon-btn" aria-label="删除" style="color:#ff3b30"><svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V5h6v2M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2>最近项目</h2>
+        <div class="card lg-squircle" id="list"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 底部浮动 Tab Bar + 搜索 -->
+  <div class="dock">
+    <nav class="lg-glass tabbar" id="tabbar" aria-label="标签页">
+      <span class="droplet" id="droplet"></span>
+      <button class="tab" aria-selected="true" data-i="0">
+        <svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg>主页</button>
+      <button class="tab" aria-selected="false" data-i="1">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v5l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>最近</button>
+      <button class="tab" aria-selected="false" data-i="2">
+        <svg viewBox="0 0 24 24"><path d="M6 4h9l5 5v11a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2"/></svg>文件</button>
+      <button class="tab" aria-selected="false" data-i="3">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M5 19.5c.8-3.2 3.4-5 7-5s6.2 1.8 7 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>我的</button>
+    </nav>
+    <button class="lg-glass lg-pressable search-btn" aria-label="搜索">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+
+</div>
+</div>
+
+<script src="liquid-glass.js"></script>
+<script>
+(function () {
+  var LG = window.LiquidGlass;
+  LG.mountAll(document);
+
+  /* ---------- 列表数据 ---------- */
+  var colors = ["#ff3b30", "#ff9500", "#34c759", "#007aff", "#5856d6", "#af52de"];
+  var names = ["设计稿", "会议记录", "旅行计划", "账单", "照片精选", "周报"];
+  var list = document.getElementById("list");
+  names.forEach(function (n, i) {
+    var row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML =
+      '<span class="glyph" style="background:' + colors[i] + '"><svg viewBox="0 0 24 24"><path d="M6 3h9l5 5v13H6z"/></svg></span>' +
+      '<span class="label">' + n + '</span>' +
+      '<span class="value">' + (i + 2) + ' 项</span>' +
+      '<svg class="chevron" viewBox="0 0 8 13"><path d="M1 1l6 5.5L1 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    list.appendChild(row);
+  });
+
+  /* ---------- Tab 液滴 ---------- */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
+  var droplet = document.getElementById("droplet");
+  var dropX = LG.spring({ value: 0 }, { duration: 0.45, bounce: 0.18 });
+  var dropW = LG.spring({ value: 0 }, { duration: 0.45, bounce: 0.18 });
+  function place() {
+    droplet.style.transform = "translateX(" + dropX.x.toFixed(2) + "px)";
+    droplet.style.width = dropW.x.toFixed(2) + "px";
+  }
+  dropX.on(place); dropW.on(place);
+  function selectTab(i, instant) {
+    var t = tabs[i];
+    var x = t.offsetLeft, w = t.offsetWidth;
+    if (instant) { dropX.x = x; dropW.x = w; dropX.target = x; dropW.target = w; place(); }
+    else { dropX.to(x); dropW.to(w); }
+    tabs.forEach(function (b, k) { b.setAttribute("aria-selected", k === i ? "true" : "false"); });
+  }
+  tabs.forEach(function (b) {
+    b.addEventListener("click", function () { selectTab(+b.dataset.i); });
+  });
+  selectTab(0, true);
+  window.addEventListener("resize", function () { selectTab(tabs.findIndex(function (b) { return b.getAttribute("aria-selected") === "true"; }), true); });
+
+  /* ---------- Tab Bar 滚动收缩（宽度弹簧收成 62px 圆，不缩放 transform） ---------- */
+  var tabbar = document.getElementById("tabbar");
+  var dock = tabbar.parentElement;
+  var scroller = document.getElementById("scroller");
+  var navScrollEdge = document.getElementById("navScrollEdge");
+  var lastY = 0, collapsed = false;
+  function fullBarWidth() {
+    return Math.max(62, dock.clientWidth - 72);
+  }
+  var barW = LG.spring({ value: fullBarWidth() }, { duration: 0.42, bounce: 0.14 });
+  var tabFade = LG.spring({ value: 1 }, { duration: 0.22, bounce: 0 });
+  tabbar.style.width = fullBarWidth() + "px";
+  barW.on(function (v) {
+    tabbar.style.width = Math.max(62, v).toFixed(1) + "px";
+  });
+  tabFade.on(function (v) {
+    var op = Math.max(0, Math.min(1, v));
+    droplet.style.opacity = op.toFixed(3);
+    droplet.hidden = collapsed && op < 0.04;
+    tabs.forEach(function (b) {
+      var active = b.getAttribute("aria-selected") === "true";
+      if (active) {
+        b.hidden = false;
+        b.style.opacity = "1";
+      } else {
+        b.style.opacity = op.toFixed(3);
+        b.hidden = collapsed && op < 0.08;
+      }
+    });
+  });
+  function setCollapsed(next) {
+    if (next === collapsed) return;
+    collapsed = next;
+    if (collapsed) {
+      barW.to(62);
+      tabFade.to(0);
+    } else {
+      tabs.forEach(function (b) { b.hidden = false; });
+      droplet.hidden = false;
+      var activeIdx = tabs.findIndex(function (b) { return b.getAttribute("aria-selected") === "true"; });
+      barW.to(fullBarWidth());
+      tabFade.to(1);
+      requestAnimationFrame(function () { selectTab(Math.max(0, activeIdx), true); });
+    }
+  }
+  window.addEventListener("resize", function () {
+    if (!collapsed) {
+      var fw = fullBarWidth();
+      barW.x = fw; barW.target = fw;
+      tabbar.style.width = fw + "px";
+    }
+  });
+  function syncScrollEdge() {
+    navScrollEdge.style.opacity = Math.max(0, Math.min(1, scroller.scrollTop / 24)).toFixed(3);
+  }
+  syncScrollEdge();
+  scroller.addEventListener("scroll", function () {
+    syncScrollEdge();
+    var y = scroller.scrollTop;
+    var dy = y - lastY;
+    lastY = y;
+    if (y < 8) setCollapsed(false);
+    else if (dy > 6) setCollapsed(true);
+    else if (dy < -6) setCollapsed(false);
+  }, { passive: true });
+
+  /* ---------- 开关（静止实心白胶囊，按住/拖动放大变透明透镜） ---------- */
+  var toggle = document.getElementById("toggle");
+  var knob = toggle.querySelector(".knob");
+  var knobGlass = knob.querySelector(".lg-glass");
+  var knobX = LG.spring({ value: 0 }, { duration: 0.35, bounce: 0.2 });
+  var knobScale = LG.spring({ value: 1 }, { duration: 0.28, bounce: 0.2 });
+  function renderKnob() {
+    knob.style.transform = "translateX(" + knobX.x.toFixed(2) + "px) scale(" + knobScale.x.toFixed(4) + ")";
+  }
+  knobX.on(renderKnob); knobScale.on(renderKnob);
+  function setToggleState(on, velocity) {
+    toggle.setAttribute("aria-checked", on ? "true" : "false");
+    knobX.to(on ? 20 : 0, velocity != null ? { velocity: velocity } : undefined);
+  }
+  var swDrag = null;
+  toggle.addEventListener("pointerdown", function (e) {
+    toggle.setPointerCapture(e.pointerId);
+    knob.classList.add("is-lens");
+    if (knobGlass._lg) knobGlass._lg.rebuild();
+    knobScale.to(1.35, { duration: 0.24, bounce: 0.22 });
+    swDrag = {
+      id: e.pointerId,
+      startX: e.clientX,
+      base: knobX.x,
+      moved: false,
+      tracker: LG.velocityTracker()
+    };
+    swDrag.tracker.add(knobX.x);
+  });
+  toggle.addEventListener("pointermove", function (e) {
+    if (!swDrag || e.pointerId !== swDrag.id) return;
+    var dx = e.clientX - swDrag.startX;
+    if (Math.abs(dx) > 3) swDrag.moved = true;
+    var raw = swDrag.base + dx;
+    var clamped = raw < 0 ? LG.rubberband(raw, 20, 0.45)
+      : raw > 20 ? 20 + LG.rubberband(raw - 20, 20, 0.45)
+      : raw;
+    knobX.x = clamped; knobX.target = clamped; knobX.velocity = 0;
+    renderKnob();
+    swDrag.tracker.add(clamped);
+  });
+  function endToggle(e) {
+    if (!swDrag || e.pointerId !== swDrag.id) return;
+    var d = swDrag;
+    swDrag = null;
+    knob.classList.remove("is-lens");
+    if (knobGlass._lg) knobGlass._lg.rebuild();
+    knobScale.to(1, { duration: 0.28, bounce: 0.2 });
+    if (!d.moved) {
+      setToggleState(toggle.getAttribute("aria-checked") !== "true");
+    } else {
+      var vel = d.tracker.velocity();
+      var proj = LG.project(knobX.x, vel, 0.99);
+      setToggleState(proj >= 10, vel);
+    }
+  }
+  toggle.addEventListener("pointerup", endToggle);
+  toggle.addEventListener("pointercancel", endToggle);
+
+  /* ---------- 滑块（跟手 + 松手带速度） ---------- */
+  var slider = document.getElementById("slider");
+  var thumb = document.getElementById("thumb");
+  var fill = document.getElementById("fill");
+  var frac = LG.spring({ value: 0.6 }, { duration: 0.3, bounce: 0.05 });
+  frac.on(function (v) {
+    var w = slider.clientWidth;
+    thumb.style.left = (v * w).toFixed(1) + "px";
+    fill.style.width = (v * 100).toFixed(2) + "%";
+  });
+  frac.to(0.6);
+  var dragging = false, tracker = LG.velocityTracker();
+  function fracAt(clientX) {
+    var r = slider.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+  }
+  slider.addEventListener("pointerdown", function (e) {
+    dragging = true; slider.setPointerCapture(e.pointerId);
+    tracker = LG.velocityTracker();
+    var f = fracAt(e.clientX); tracker.add(f);
+    frac.to(f, { duration: 0.18, bounce: 0 });
+  });
+  slider.addEventListener("pointermove", function (e) {
+    if (!dragging) return;
+    var f = fracAt(e.clientX); tracker.add(f);
+    frac.to(f, { velocity: tracker.velocity(), duration: 0.12, bounce: 0 });
+  });
+  function endDrag(e) {
+    if (!dragging) return;
+    dragging = false;
+    var v = tracker.velocity();
+    var target = Math.max(0, Math.min(1, LG.project(frac.x, v, 0.99)));
+    frac.to(target, { velocity: v, duration: 0.45, bounce: 0.05 });
+  }
+  slider.addEventListener("pointerup", endDrag);
+  slider.addEventListener("pointercancel", endDrag);
+
+  /* ---------- 按钮展开成工具栏（宽度形变） ---------- */
+  var pill = document.getElementById("pillBtn");
+  var toolbar = document.getElementById("toolbar");
+  var host = document.getElementById("expandHost");
+  var expanded = false;
+  var width = LG.spring({ value: pill.offsetWidth }, { duration: 0.42, bounce: 0.14 });
+  width.on(function (v) { host.style.width = v.toFixed(1) + "px"; });
+  host.style.width = pill.offsetWidth + "px";
+  pill.addEventListener("click", function () {
+    expanded = !expanded;
+    if (expanded) {
+      toolbar.hidden = false;
+      pill.style.visibility = "hidden";
+      width.to(156);
+    } else {
+      width.to(pill.offsetWidth);
+      setTimeout(function () { toolbar.hidden = true; pill.style.visibility = ""; }, 260);
+    }
+  });
+
+  /* ---------- 透明度滑块面板 ---------- */
+  var panel = document.getElementById("panel");
+  document.getElementById("more").addEventListener("click", function () {
+    panel.classList.toggle("show");
+  });
+  var op = document.getElementById("opSlider");
+  var opLabel = document.getElementById("opLabel");
+  op.addEventListener("input", function () {
+    var t = op.value / 100;
+    LG.setOpacity(t);
+    opLabel.textContent = t < 0.05 ? "超清透" : t > 0.95 ? "完全着色" : Math.round(t * 100) + "%";
+  });
+
+  /* 不支持折射时给个提示 */
+  if (!LG.supportsRefraction) {
+    var note = document.createElement("p");
+    note.textContent = "当前浏览器不支持 SVG backdrop-filter，已降级为普通模糊。仅 Chromium 内核浏览器（Chrome / Edge 等）支持实时折射。";
+    note.style.cssText = "font-size:12px;color:#ff3b30;margin:8px 4px";
+    document.querySelector(".content").appendChild(note);
+  }
+})();
+</script>
+</body>
+</html>
