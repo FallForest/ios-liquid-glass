@@ -23,8 +23,8 @@
 
 | 变化 | 状态 | 说明 / 还原做法 |
 |---|---|---|
-| 内容滚到顶部/底部浮动栏下方时，出现**统一的工具栏底与渐进滚动边缘**（Scroll Edge Effect），且效果随透明度滑块动态联动 | ✅ MacRumors、WWDC26 | 原生：标准工具栏自动生效，可用 `.scrollEdgeEffectStyle` 微调。Web：用三层渐变遮罩渐进模糊 `.lg-scroll-edge-top` / `.lg-scroll-edge-bottom` |
-| iPadOS 27 / macOS 27 侧边栏图标回归**彩色指示**，选中态改用**中性灰白全圆角胶囊（`rounded-full`）**而非蓝色矩形 | ✅ MacRumors、Lifehacker、iPadOS 27 实机 | 侧栏/设置分类/表格/菜单选中态统一用 `rounded-full` + 中性半透明填充（浅色 `bg-black/[0.08]` / 深色 `bg-white/[0.14]`）+ `text-label font-semibold`，保留彩色图标，禁用蓝色背景+蓝色文字 |
+| 内容滚到顶部/底部浮动栏下方时，出现**统一的工具栏底与渐进滚动边缘**（Scroll Edge Effect），且效果随透明度滑块动态联动 | ✅ MacRumors、WWDC26、iPadOS 27 实机 | 原生：标准工具栏自动生效，可用 `.scrollEdgeEffectStyle` 微调。Web：顶部与底部浮动栏（移动端 Tab Bar、底部浮动搜索/分页栏）下方均叠三层渐变遮罩渐进模糊 `.lg-scroll-edge-top` / `.lg-scroll-edge-bottom` |
+| iPadOS 27 / macOS 27 侧边栏图标回归**彩色指示**，选中态改用**中性灰白全圆角胶囊（`rounded-full`）**而非蓝色矩形；设置页右栏顶部采用**分类摘要头卡**（`56×56` 圆角图标 + Title 2 加粗标题 + 说明文案），透明度滑块两侧配「透明 / 色调」重叠玻璃图标与 `60%` 默认刻度 | ✅ MacRumors、Lifehacker、iPadOS 27 实机 | 侧栏/设置分类/表格/菜单选中态统一用 `rounded-full` + 中性半透明填充（浅色 `bg-black/[0.08]` / 深色 `bg-white/[0.14]`）+ `text-label font-semibold`，保留彩色图标，禁用蓝色背景+蓝色文字；设置右栏顶部放 `rounded-group lg-squircle bg-surface p-5` 分类摘要头卡；`QmSlider` 在 `60%` 默认位置绘制中线刻度并配 `#leading` 空心 / `#trailing` 实心重叠玻璃图标 |
 | 菜单可显示关键操作的图标（macOS / iPadOS，新 API，默认隐藏） | ✅（无 API 名） | ❓ API 名待查 |
 | Tab Bar、按钮、Sheet、开关、滑块的具体外观变化 | ✅（按钮/选择器补充已核实）/ ⚠️ 其余沿用基线 | iOS 27 `.glass()` / `.glassProminent()` 按钮使用发光渐变填充、顶部强高光、垂直 `180°` 上下 `1px` 镜面高光环（`24%–76%` 透明、左右零反光）与 `0.75px` 暗边替代扁平纯色块（深色模式下玻璃明显提亮）；**工具栏辅助操作按钮**（如同步/刷新/筛选）在浏览页使用单色液态玻璃胶囊（`.glass`），仅单页唯一主提交动作使用 `.glassProminent`；**返回/关闭按钮**采用 `40–44px` 圆形单色液态玻璃按钮（位于玻璃 Sheet 顶部时用圆形 `tertiarySystemFill` 底）；**侧边栏展开/收起按钮（`sidebar.left`）**在侧边栏展开时放在浮动侧边栏自身右上角，使用带垂直 `180°` 上下 `1px` 镜面高光环（`24%–76%` 透明、左右零反光）、内斜角与轻抬升阴影的**高光圆盘**（不叠二次 `backdrop-filter`，但明显浮于侧边栏表面之上），仅在侧边栏收起后才在主区域导航栏最左侧出现圆形液态玻璃按钮；**底部浮动搜索框**直接作为单层液态玻璃胶囊承载透明输入框，禁止再套内层灰色圆角输入框造成"两层"嵌套（旁有分页或取消时拆为相邻的两枚独立玻璃胶囊，间距 ≈ 10px）；紧凑型日期/时间选择器（`UIDatePicker .compact`）使用 `tertiarySystemFill` 胶囊/同心圆角触发器，点击后形变展开 `.glass-chrome` 液态玻璃日历/时间浮层；设置页折叠项使用带旋转 `chevron.down` 的分组列表行而非原生 `<details>` |
 
