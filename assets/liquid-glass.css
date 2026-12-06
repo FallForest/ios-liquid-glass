@@ -37,9 +37,9 @@
 
 /* ---------- 材质档位（默认 = iOS 27 regular） ---------- */
 .lg-glass {
-  --lg-blur: calc(0.4px + var(--lg-opacity) * 1.2px);
-  --lg-refract: calc(36 - var(--lg-opacity) * 10);
-  --lg-dispersion: calc(0.14 * (1 - var(--lg-opacity) * 0.45));
+  --lg-blur: calc(0.8px + var(--lg-opacity) * 6.8px);
+  --lg-refract: calc(36 - var(--lg-opacity) * 14);
+  --lg-dispersion: calc(0.095 * (1 - var(--lg-opacity) * 0.55));
   --lg-tint: rgba(255, 255, 255, calc(.18 + var(--lg-opacity) * .55));
   --lg-edge: rgba(0, 0, 0, calc(.10 + var(--lg-opacity) * .08));
   --lg-bevel-top: rgba(255, 255, 255, .42);
@@ -153,8 +153,8 @@
       rgba(255, 255, 255, .02) 100%);
     --lg-rim-spec: 0.48;
     --lg-lift: linear-gradient(0deg,
-      rgba(255, 255, 255, calc(.03 - var(--lg-opacity) * .015)),
-      rgba(255, 255, 255, calc(.03 - var(--lg-opacity) * .015)));
+      rgba(255, 255, 255, calc(.04 + var(--lg-opacity) * .03)),
+      rgba(255, 255, 255, calc(.04 + var(--lg-opacity) * .03)));
     --lg-tint: rgba(28, 28, 30, calc(.15 + var(--lg-opacity) * .7));
     --lg-edge: rgba(0, 0, 0, calc(.28 + var(--lg-opacity) * .14));
     --lg-bevel-top: rgba(255, 255, 255, .05);

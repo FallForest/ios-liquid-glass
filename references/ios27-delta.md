@@ -11,7 +11,7 @@
 
 | 变化 | 状态 | 说明 / 还原做法 |
 |---|---|---|
-| 默认更不通透（系统默认位于平衡中点，略低于 iOS 26 清透度），背景内容被更强地"扩散"（diffuse），提升可读性 | ✅ MacRumors、AppleInsider、WWDC26 | Web：把默认 blur 从 iOS 26 档位上调（tokens.md 里 iOS 27 列），并提高 tint 不透明度；折射保留，中心区域更"雾" |
+| 默认更不通透（系统默认位于平衡中点，略低于 iOS 26 清透度），背景内容被丝滑地"扩散"（diffuse）且保持色彩饱和，兼顾边缘折射与可读性 | ✅ MacRumors、AppleInsider、WWDC26、iPadOS 27 实机 | Web：60% 默认档位下工具栏/胶囊 `--lg-blur ≈ 4.9px`、浮层 `--lg-blur ≈ 6.0px`（`stdDeviation = blurPx` 与 CSS 降级 1:1 对齐），`saturate(1.8)`，`alpha ≈ 42%–50%`；先做边缘斯涅尔折射再做柔和扩散，既有丝滑雾化又保留边缘弯折与高光轮廓 |
 | 玻璃元素边缘新增一圈**变暗的边**（darkened edge） | ✅ MacRumors、WWDC26 | Web：在亮高光环内侧再叠 `0.75px` 暗边 + 顶部受光内斜角 + 底部微暗斜角（`.lg-glass::after`） |
 | 镜面高光**克制细腻**，边缘带微弱**色散**感；**移除陀螺仪随动反光，改为固定垂直顶光**（仅极薄上下 `1px` 边缘有克制高光，左右边缘 `24%–76%` 零反光） | ✅ LiquidGlassDesign、BetaProfiles、MacRumors、iPadOS 27 实机 | Web：`::before`（`0.78 / 0.14 / 0 (24%–76%) / 0.10 / 0.50`，深色 `--lg-rim-spec: 0.48`）单独绘制 `1px` 锐利上下高光环，默认置 `--lg-spec: 0` 关闭位图 `specImg` 以免双采样泛白；配合 `filterPool` 复用与 `Image.decode()` 门控的先 `feDisplacementMap` 后轻 `feGaussianBlur` 输出清透折射与色散 |
 | 设置里新增透明度滑块：从"超清透（ultra clear）"到"完全着色（fully tinted）"连续可调 | ✅ MacRumors、AppleInsider、Stuff | Web：用一个 0–1 的 `--lg-opacity` 变量驱动 blur、tint、折射强度与色散联动（web.md）。原生：系统自动处理 |

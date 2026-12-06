@@ -401,7 +401,7 @@
         ? bezelRaw
         : Math.max(8, Math.min(36, Math.min(radius, shortSide / 2) * 0.85));
       var blurPx = Math.max(0, readNum(cs, "--lg-blur", 4));
-      var B = blurPx <= 0 ? 0 : Math.max(0.15, blurPx / 2);
+      var B = blurPx <= 0 ? 0 : Math.max(0.2, blurPx);
       var SAT = Math.max(0, readNum(cs, "--lg-saturate", 1.6));
       var specVal = Math.max(0, readNum(cs, "--lg-spec", 1));
       var specAlpha = 0.26 * specVal;
