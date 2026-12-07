@@ -68,7 +68,7 @@ x = 超出量, d = 尺寸（滚动方向的视口长度）, c = 系数
 - **不要用带过冲的贝塞尔冒充弹簧**，比如 `cubic-bezier(.34,1.56,.64,1)`。它的过冲量和时长固定、与距离无关，被打断时速度归零重来，用在位移或宽度上一眼就能看出来。
 - **不要用 CSS 过渡去动 `width` / `height` / `left` / `top`**，比如侧栏宽度或面板展开：每一帧都会重排。侧栏用 transform 整体滑出；内容区要让出位置时，用同一个弹簧驱动它的 transform，动画结束后再一次性改布局。
 
-## 3. 组件动效拆解
+## 3. 组件动效拆解（完整可复制 JS/DOM 模板见 [templates.md](templates.md)，滑动胶囊可直接调 `LiquidGlass.createPillTrack`）
 
 ### Tab Bar 选中液滴
 1. 按下某 Tab：液滴（浅色填充胶囊）从当前 Tab 向目标拉伸——前缘先走，后缘晚 ≈ 40–60ms 跟上（用两个弹簧分别驱动左右边缘，前缘 bounce .3、后缘 bounce .15）
@@ -91,12 +91,10 @@ x = 超出量, d = 尺寸（滚动方向的视口长度）, c = 系数
 - 拖到端点继续拖：整个滑块沿方向轻微伸长（rubberband），松手回弹
 
 ### 按钮展开成工具栏 / 菜单（单液滴整体形变 Single-Droplet In-Place Morph）
-- **同一表面的锚定覆盖**：按钮与展开菜单是**同一个连续液态玻璃表面**而非按钮下方另弹一个框。展开菜单的锚定角直接覆盖触发按钮位置（`top: 0` / `bottom: 0`），首帧以 **1:1 触发器几何尺寸与 `opacity: 1`** 起步，同时原触发按钮平滑淡出（`1 → 0`）融入形变体，静止展开期间原触发器保持隐藏
-- **体积守恒挤压展开（"水珠被挤压展开"）**：
-  - 在单个 rAF 循环内同步积分双轴弹簧：主轴 `axisY`（`0.94×duration, bounce 0.28`）先行拉出，侧轴 `axisX`（`1.12×duration, bounce 0.32`）略微滞后并受主轴速度耦合产生轻微束腰（`waist = -0.055 · tanh(velY · 0.22)`），呈现水珠受挤压拉伸再横向蓬松舒展的液态张力；
-  - 锚定角始终精确钉在原按钮角点，内容在后半段从 `0.90 → 1` 顺着展开方向轻滑淡入
-- **水珠聚合收起（"水珠聚合"）**：内容在收起前半段迅速清空（只留纯液态玻璃水珠），`axisX` 先向内收拢（`0.62×`），`axisY` 紧随其后 1:1 聚合落回原按钮几何轮廓，末段交叉淡入原触发器并给原按钮一个极轻的**承接回弹**（`scale 0.95 → 1.03 → 1`）
-- **Web 性能与光学一致性要点**：直接复用 `LiquidGlass.createMorph(menuEl, { content, trigger })` 与 `LiquidGlass.menuFrame(triggerEl)`；双轴弹簧在**同一个 rAF 循环**内积分并合并为每 rAF 只写 1 次 DOM；全程仅驱动 `transform` 与 `opacity`（禁止 `rotateX` 硬翻板或逐帧改写 `border-radius`）。`.lg-popover` 浮层通过 `filterPool`（24 项 LRU 缓存）+ `Image.decode()` 门控**持续保持在 `refract` 模式**（冷首次打开在解码前保留 CSS `backdrop-filter`，绝不出现 `t=0ms` 不透明灰块；再次打开从第 0 帧起直接命中已解码 `<filter>`，静止落定后只清 inline `transform`/`will-change`，不切模式不跳闪）。
+- **同一表面的锚定覆盖**：按钮与展开菜单是**同一个连续液态玻璃表面**而非按钮下方另弹一个框。展开菜单的锚定角直接覆盖触发按钮位置（`top: 0` / `bottom: 0`），首帧以 **1:1 触发器几何尺寸**起步，并与原触发器做**单位和交叉淡入淡出**（`py: 0 → 0.18` 期间 `el` `0 → 1`、`trigger` `1 → 0`，禁止第 0 帧双层 `opacity: 1` 叠加闪亮）；若触发器本身带 `.lg-glass`，**必须把 `.lg-glass` 直接挂在传给 `createMorph` 的外层 `trigger` 上**（禁止套在内层子 `<span>` 上，否则外层做 `opacity < 1` 过渡会触发 Chromium Backdrop Root 导致收回期模糊失效、结束时闪回）。
+- **真·几何水滴形变（`width / height / border-radius`，非 `scale(sx, sy)` 压扁）**：对固定/绝对定位的 GPU-fallback `.lg-popover` 浮层，形变期间不得用非等比 `scale(sx, sy)` 缩放（会把 `26px` 圆角压扁成尖角细缝、把 `::before` 1px 高光环拉成粗细不均的糊边）。必须在单 rAF 内直接驱动真实 `width`、`height` 与动态张力圆角 `border-radius`（配合 `corner-shape: round` + `contain: layout style`，并锁定 `content` 宽度为目标宽度），落定后再恢复 `corner-shape: squircle`：
+  - **展开（"水珠被挤压展开"）**：主轴 `axisY`（`0.86×duration, bounce 0.28`）先行向下拉出饱满水滴，侧轴 `axisX`（`1.26×duration, bounce 0.34`）滞后并叠加表面张力束腰（`waist = -0.11 · tanh(velY · 0.26)`）与张力膨圆（`sin(π·px)` 动态放大圆角），前段（`min(px, py) < 0.32`）保持纯玻璃水滴，后段内容从 `0.92 → 1` 渐显；
+  - **收回（"水珠聚合"）**：前 ~50ms（`min(px, py) >= 0.58`）快速清空内容只留纯液态玻璃，`axisX`（`0.52×, bounce 0`）先向内收窄还原竖长水滴，随后 `axisY`（`0.72×, bounce 0`）干净收拢并单位和交叉淡入原触发器，在 `axisX.v <= 0.012 && axisY.v <= 0.015` 安静落定（严禁收尾追加 `trigger.animate(scale 0.95 → 1.03 → 1)`）。
 
 ### 展开与收回双态生命周期（绝不"只展开不收回"）
 1. **菜单 / 浮层 / 日期与时间选择器**：**必须分离 `open`（逻辑开关）与 `mounted`（DOM 挂载）双标志**。点触发器打开时 `open = true; mounted = true`；点击外部、按 `Escape`、选中条目、再点触发器或点完成关闭时，只先将 `open = false` 防止重复触发，**`mounted = false` 必须放在 `morph.close(() => { mounted = false })` 回调里**。禁止 `v-if="open"` + 直接 `open = false`，否则 DOM 在第 0 帧即被销毁、收回动画 0 帧即消失。

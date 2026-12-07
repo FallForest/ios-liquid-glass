@@ -42,16 +42,19 @@ CSS 里 blur/tint/scale 都用 `calc()` 随 `--lg-opacity` 插值（见 css 文�
 ```
 `lg-pressable`：按下放大 + 触点泛光 + 果冻拉伸，松开弹簧回弹（参数见 motion.md）。
 
-## 弹簧与单水滴原地形变（createMorph）
+## 弹簧、滑动胶囊与单水滴原地形变（Spring / createPillTrack / createMorph）
 
 ```js
 const s = LiquidGlass.spring({ value: 0, velocity: 0 }, { duration: 0.45, bounce: 0.25 });
-s.to(1, { velocity: pointerVelocity / distance });   // 保留速度，可打断
+s.to(1, { velocity: pointerVelocity / distance, onDone: () => {} }); // 保留速度，可打断；s.stop() 可立即停止
 s.on(v => el.style.transform = `translateX(${v * 200}px)`);
-```
-手势工具：`LiquidGlass.velocityTracker()`、`LiquidGlass.rubberband(x, d)`、`LiquidGlass.project(pos, vel, rate)`，用法见 motion.md。
 
-菜单 / 弹出框 / 日期选择器从触发器长出时，直接用内置单水滴原地液态形变（Y 先行 + X 滞后 + 速度耦合束腰 + 触发器平滑接力与承接回弹）。**硬规则：必须分离 `open`（逻辑态）与 `mounted`（DOM 挂载态）双标志，否则只有展开没有收回动画！**
+// 分段控件 / 顶部居中浮动 Tab 胶囊：直接托管 4 弹簧 + 拖拽 + ResizeObserver
+const ctrl = LiquidGlass.createPillTrack(trackEl, pillEl, { activeIndex: 0, draggable: true, onSelect });
+```
+手势工具：`LiquidGlass.velocityTracker()`、`LiquidGlass.rubberband(x, d)`、`LiquidGlass.project(pos, vel, rate)`，完整组件代码模板见 [templates.md](templates.md)。
+
+菜单 / 弹出框 / 日期选择器从触发器长出时，直接用内置单水滴原地液态形变（Y 先行 + X 滞后 + 速度耦合束腰 + 单位和交叉淡入淡出 + 临界阻尼零闪烁收回）。**硬规则：必须分离 `open`（逻辑态）与 `mounted`（DOM 挂载态）双标志，否则只有展开没有收回动画！**
 ```js
 // ✅ 正确：open 决定 aria-expanded / 逻辑开关；mounted 只在 morph.close() 完成后置 false
 let open = false;
@@ -66,7 +69,7 @@ async function show() {
   morph?.stop();
   morph = LiquidGlass.createMorph(menuEl, {
     content: contentEl,   // 后半段 0.90→1 渐显；收起前半段先清空
-    trigger: triggerEl,   // 1:1 覆盖起点，收起末段交叉淡入并轻回弹
+    trigger: triggerEl,   // 若带玻璃底必须直接挂 .lg-glass，与 el 做单位和交叉淡入淡出
   });
   morph.open(LiquidGlass.menuFrame(triggerEl));
 }
@@ -84,7 +87,7 @@ function hide() {
 //    —— 一改 open=false 模板立刻销毁 DOM，收回动画 0 帧即消失！
 // Sheet / Modal 同理：v-if="mounted" + 单一 Spring，退场落定回调才把 mounted 置 false。
 ```
-`SVG stdDeviation` 与 CSS 降级保持 `1:1`（`B = Math.max(0.2, blurPx)`，禁止除以 2），`filterPool`（24 项 LRU）+ `Image.decode()` 保证冷首次打开不闪不透明灰块、后续打开第 0 帧即连续 `refract`。
+`SVG stdDeviation` 与 CSS 降级保持 `1:1`（`B = Math.max(0.2, blurPx)`，禁止除以 2）。`filterPool`（24 项 LRU）+ `Image.decode()` 用于常驻工具栏/按钮等静态 `.lg-glass`；形变弹层 `.lg-popover` 与 `[data-lg-no-refract]` 固定走 GPU `fallback`，彻底消除形变与切月重建闪烁。
 
 ## 融合（goo）
 
@@ -206,14 +209,19 @@ export function useLiquidGlass({ pressable = false } = {}) {
 22. **禁止双轨玻璃变量覆盖**：业务项目接入 `liquid-glass.js` 时，不得保留旧的极低 `frost`（如 `1.8px`）或极低 `alpha`（如 `0.10`）去覆盖 `liquid-glass.css` 的校准值，否则浮在文字上方时会直接透出底层文字、干扰阅读。
 23. **响应式弹层/Sheet 必须加断点守卫**：仅窄屏显示的 `lg:hidden` Sheet，其 `inert`、滚动锁（`body { position: fixed }`）、`Escape` 拦截与焦点捕获**必须用 `matchMedia` 绑定同一个断点**（如 `(max-width: 1023px)`）。桌面端打开详情走分栏而非 Sheet；若未守卫断点，`inert` 与滚动锁会把整页桌面端的滚轮与点击全部锁死。跨断点缩放窗口时，还需在解除 `inert` 后迁移图表等子实例到当前可见容器。
 24. **外层与子页不要重复叠加底部 Tab Bar 留白**：壳层 `App` 的滚动画布只在窄屏加底部 Tab Bar 安全区留白（如 Tailwind `max-md:pb-[...]`），子页浮动胶囊（如 `PaginationBar`）不要再在窄屏二次把列表和自身高度叠加垫高，桌面端更不能平白裁掉 99px 底部高度。
-25. **`.lg-popover` 浮层持续保持光学折射，整屏拖拽 Sheet 才切纯 GPU 模糊**：Menu / DatePicker / TimePicker / Select 等小浮层通过 `filterPool`（24 项 LRU）+ `Image.decode()` 门控持续保持 `refract` 模式，冷首次打开等待贴图解码完成、再次打开第 0 帧直出折射，绝不闪烁不透明灰块。只有全屏大幅拖拽的 **Sheet** 在拖动期间为了避免大面积重复光栅化，直接走 GPU 合成的 `backdrop-filter: blur() saturate(1.8)`（保留 `::before` 垂直高光环、`::after` 暗边与 `.lg-squircle`）。
-26. **禁止在动画循环中逐帧改写 `border-radius`、CSS 自定义属性或全屏 `filter: brightness()`**：在 `corner-shape: squircle` + `backdrop-filter` 元素上逐帧写 `border-radius` 会打断 GPU 合成、触发每帧超椭圆裁剪重建；在整页 `#app` 上逐帧写 `filter: brightness()` 会导致全屏重绘暴跌至 `<30fps`（暗化应完全交给独立 scrim 层的 `opacity`）。
+25. **形变浮层 `.lg-popover` 与整屏拖拽 Sheet 固定走纯 GPU `fallback`，常驻栏/按钮才用 SVG 折射**：Menu / DatePicker / TimePicker / Select 等小浮层在展开/收回缩放及日历切月改变高度时，若挂载 SVG `feDisplacementMap` 会导致异步 `<feImage>` 解码切入跳闪、缩放期间位移畸变以及切月重建闪烁；全屏大幅拖拽的 **Sheet** 同理。二者均固定走 GPU 合成的 `backdrop-filter: blur() saturate()`（保留 `::before` 垂直高光环、`::after` 暗边与 `.lg-squircle`）。常驻顶栏、Tab Bar 与独立按钮才使用 `filterPool`（24 项 LRU）+ `Image.decode()` 的 SVG 光学折射。
+26. **禁止在流内元素、SVG 折射元素或整页 `#app` 上逐帧改写布局/滤镜**：在 `corner-shape: squircle` + `backdrop-filter` 元素上逐帧写 `border-radius` 会打断 GPU 合成、触发每帧超椭圆裁剪重建；在整页 `#app` 上逐帧写 `filter: brightness()` 会导致全屏重绘暴跌至 `<30fps`（暗化应完全交给独立 scrim 层的 `opacity`）。例外：**脱离文档流（`fixed`/`absolute`）且固定走 GPU `fallback` 的 `.lg-popover` 水滴形变浮层**，在 ~350ms 形变期临时切为 `corner-shape: round` + `contain: layout style` 并直接驱动 `width`/`height`/`border-radius`（防止非等比 `scale(sx, sy)` 压扁圆角与高光环），落定后恢复 `corner-shape: squircle`。
 27. **SVG 折射/高光贴图的 SDF 必须与 CSS `corner-shape: squircle` 同步**：`buildMaps()` 若对 `.lg-squircle`（`superellipse(2)`，即 `L4` 曲线）仍用圆形 `L2` SDF 计算，高光环 `spec` 会向内缩 `≈0.134×r`（3–5px），在圆角处形成一条刺眼的弧线重影；`liquid-glass.js` 已通过读取 `getComputedStyle(el).cornerShape` 自动切换 `L4` SDF 与法线。同时所有位于 `.lg-squircle` 内的绝对定位遮罩层（如 `.qm-sheet-veil`、`::before`/`::after`）必须配 `corner-shape: inherit;`。
 28. **只有展开没有收回动画的 4 个高频元凶（必查）**：
     - 菜单/日期选择器用 `v-if="open"` 且关闭时直接写 `open = false`：DOM 在第 0 帧被销毁，`morph.close()` 根本没机会播放。必须拆分 `open`（逻辑态）与 `mounted`（DOM 态），并在点击外部、`Escape`、选中项、再点触发器全部走 `hide()` → `morph.close(() => { mounted = false })`；
     - Sheet / Modal 关闭时直接 unmount：必须用 `mounted` + 单一 `Spring` 的 settle 回调卸载；
     - 浮动侧边栏收起时立刻设 `visibility: hidden`：必须延迟 `visibility 0s linear 0.36s` 到 `translateX` 滑出之后；
     - 折叠列表直接套 `v-if`：必须用 `grid-template-rows: 0fr ↔ 1fr` + `opacity` 双向过渡配合箭头旋转。
+29. **玻璃触发器与形变浮层展开/收回闪烁的 4 个高频元凶（必查）**：
+    - **Backdrop Root 闪跳（子元素挂玻璃）**：把 `.lg-glass` 放在触发器内层子 `<span>` 上，外层 `trigger` 做 `opacity < 1` 过渡会形成 Chromium Backdrop Root，导致子元素 `backdrop-filter` 在收回期失效、结束清 `opacity` 瞬间闪回。必须把 `.lg-glass` 直接挂在传入 `createMorph` 的外层 `trigger` 上（无子 `<span>` 底板，且不加 `overflow: hidden` 裁掉外阴影）；
+    - **收回落定后追加 `trigger.animate(scale 0.95 → 1.03 → 1)`**：拖尾结束后从 `1.0` 瞬跳 `0.95` 并在 `.lg-glass` 上二次升降合成层。必须改用临界阻尼（`bounce = 0`）+ 紧收敛阈值安静落定，禁止追加 WAAPI 缩放跳变；
+    - **第 0 帧双层 `opacity: 1` 叠加闪亮**：展开第 0 帧 `el` 与 `trigger` 同时 `1` 会叠加双份阴影与高光；展开与收回必须采用 `el + trigger === 1` 单位和交叉淡入淡出；
+    - **形变浮层 `.lg-popover` 启用 SVG 折射 / 测量未清残余变换**：`.lg-popover` 与 `[data-lg-no-refract]` 必须固定 GPU `fallback`；且 `createMorph` 测量前与 `stop()` 时必须清 `el.style.transform = ''`，防止中途重开读到缩放尺寸。
 
 ## 验证闭环（必跑）
 
@@ -244,14 +252,14 @@ node <skill>/scripts/shoot.mjs http://localhost:5173 page-desk.png  --viewport 1
 - 桌面宽屏点开详情/列表项后：`#app` 无 `inert`、`document.body.style.position === ''`；
 - 鼠标放在列表区与图表区（含主图和成交量区）发送 `mouse.wheel`，`scrollTop` 与图表均正常响应；
 - 详情打开态下把视口从桌面缩到手机（`402×874`）再拉回桌面（`1440×900`）：手机态 Sheet 正常锁背景、回到桌面态自动解除 `inert` 且图表迁回桌面容器；
-- **展开与收回双向验证**：对所有 Menu、DatePicker、TimePicker、Select、Modal/Sheet、侧边栏与折叠区分别测试「点外部 / 按 Escape / 选中条目 / 点关闭」——收回过程中元素必须可观测地缩回触发器/滑出屏幕，**不能瞬间消失**。
+- **展开与收回双向零闪烁验证**：对所有 Menu、DatePicker、TimePicker、Select、Modal/Sheet、侧边栏与折叠区分别测试「点外部 / 按 Escape / 选中条目 / 点关闭」——收回过程中元素必须平滑缩回触发器/滑出屏幕；且验证 `.lg-popover` 保持 `data-lg-mode="fallback"`、玻璃触发器外层直接持有 `.lg-glass`（零子 `span.lg-glass`）、关闭后 `trigger.style.opacity === ''`、`pointerEvents === ''`、`getAnimations().length === 0`。
 
 ## 性能
 
 - 只动画 `transform` 和 `opacity`；位移贴图只在尺寸/圆角变化时重建（ResizeObserver，节流）。
 - 弹簧用 rAF + 半隐式欧拉（1/240s 子步），静止时自动停表。
 - 同屏玻璃元素超过 ≈ 12 个时，把不可见的卸载（`LiquidGlass.unmount`）。
-- `.lg-popover` 浮层通过 `filterPool` + `Image.decode()` 复用已解码 SVG 折射；全屏拖拽 Sheet 走 GPU `backdrop-filter: blur() saturate()`，且动画全程不逐帧改写 `border-radius` 或整页 `filter`。
+- `.lg-popover` 形变浮层与全屏拖拽 Sheet 固定走 GPU `backdrop-filter: blur() saturate()` 防解码/缩放/切月闪烁；常驻 `.lg-glass` 控件通过 `filterPool` + `Image.decode()` 复用已解码 SVG 折射，且动画全程不逐帧改写 `border-radius` 或整页 `filter`。
 
 ## 无障碍
 

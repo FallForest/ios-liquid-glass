@@ -26,9 +26,9 @@ description: 近乎 1:1 还原 Apple iOS 26/27 的 Liquid Glass（液态玻璃�
    - 需要兼容 iOS 18 及以下的原生项目：读 swiftui.md 末尾的"降级"小节。
    - Web / 跨端（React、Vue、Electron、小程序 WebView 等）：读 [references/web.md](references/web.md)。**硬规则：把 [assets/liquid-glass.js](assets/liquid-glass.js) 和 [assets/liquid-glass.css](assets/liquid-glass.css) 原样复制进项目（如 `src/vendor/liquid-glass/`），不要自己重写引擎；要改就改 skill 的资产再复制。** [assets/demo.html](assets/demo.html) 是可运行的完整示例，[assets/lab.html](assets/lab.html) 是 5×5 材质测试台，[scripts/shoot.mjs](scripts/shoot.mjs) 是截图工具。**先跑 `lab.html` 截图确认引擎正常，做完再用 `shoot.mjs` 截自己的页面并按清单逐条对照。** 动手前先读 web.md 的「常见坑」（尤其是 sRGB 颜色空间、`@property` 注册、Chromium 判定、向内采样、button 重置、hidden 失效、深色下玻璃要比背景亮等）；用 Vue / React / Tailwind 的再读「框架集成」。另外照 polish.md §10 加上 Web 专项设置（viewport、安全区、去点击高亮等）。
 2. **先定骨架，再上材质**：读 [references/layout.md](references/layout.md)，回答开头三个问题（导航层级、内容形态、主操作），选定导航模式和组件（§16 速查表），按 8pt 网格、安全区、边距排好布局。**会在宽窗口里用的（iPad、桌面 Web、Electron）先读 layout.md §15**，按宽度定两套形态：窄屏用 Tab Bar 和推入，宽屏用浮动侧栏和主从并排，内容居中或用网格铺开，不用收缩大标题。这一步在没有任何玻璃效果时就应该已经"像 iOS"。
-3. **取设计参数与组件蓝图**：尺寸、圆角、颜色、字体、材质档位全部从 [references/tokens.md](references/tokens.md) 取，不要凭感觉定；写具体控件（输入框、搜索框、设置页、开关、滑块、分段控件、步进器、按钮、原地形变弹层、侧栏、Tab Bar、Modal/Sheet）前**先读 [references/components.md](references/components.md)**，直接复用其几何、双标志生命周期、CSS 配方与轨道透镜算式。
+3. **取设计参数、组件蓝图与可复制模板**：尺寸、圆角、颜色、字体、材质档位全部从 [references/tokens.md](references/tokens.md) 取，不要凭感觉定；写具体控件前先读 [references/components.md](references/components.md)，并**直接复制 [references/templates.md](references/templates.md) 中对应组件的可运行 HTML/CSS/JS 模板骨架与弹簧接线**（原地形变弹层、顶部居中胶囊、4 弹簧分段控件、可拖拽 Sheet、玻璃透镜开关/滑块、sticky 设置页），不要仅凭文字描述从头猜写。
 4. **上材质**：只给控件层上玻璃（原则 4），按六条原则做。
-5. **做动效**：所有动画用弹簧，参数从 [references/motion.md](references/motion.md) 取。每个组件的标志性动效（Tab 液滴、开关透镜、菜单从按钮长出来、Sheet 从浮动卡片变全屏）都在里面有拆解。
+5. **做动效**：所有动画用弹簧，参数从 [references/motion.md](references/motion.md) 取；直接复用 `LiquidGlass.createMorph` / `LiquidGlass.createPillTrack` 与 [references/templates.md](references/templates.md) 的完整接线模板。每个组件的标志性动效（Tab 液滴、开关透镜、菜单从按钮长出来、Sheet 从浮动卡片变全屏）都在里面有拆解。
 6. **打磨细节与文案**：按 [references/polish.md](references/polish.md) 处理连续曲率圆角、按压态、滚动、时间数字格式、文案措辞、无障碍。
 7. **按文末清单自检**，再跑一遍 polish.md §11 的"露馅"自查，最好与真机截图/录屏并排对比。
 
@@ -63,7 +63,7 @@ description: 近乎 1:1 还原 Apple iOS 26/27 的 Liquid Glass（液态玻璃�
 - [ ] 间距符合 8pt 网格，屏幕边距 16/20；组内紧、组间松。
 - [ ] 列表用 inset grouped，行高 ≥ 44，分隔线从文字起点开始、最后一行不画，chevron 只用于推入。
 - [ ] 每屏只有一个突出的主操作；所有点击区域 ≥ 44×44。
-- [ ] 窄屏和宽屏各看一遍（layout.md §15）：窄屏是 Tab Bar 或推入，没有抽屉；宽屏是浮动侧栏，选中项用中性全圆角胶囊（`rounded-full`）配彩色图标，内容居中或用多卡网格（如 6 卡用 `2/3/6` 整除列数，无 `5+1` 孤儿），每栏一个标题。
+- [ ] 窄屏和宽屏各看一遍（layout.md §15）：窄屏是 Tab Bar 或推入，没有抽屉；宽屏是浮动侧栏，选中项用中性全圆角胶囊（`rounded-full`）配彩色图标，**收起侧栏后顶部正中浮现 `44px` 合并液态玻璃 Tab 胶囊（`[显示边栏] | 导航分段…`）**，同排工具栏玻璃控件严格 `44px` 等高；内容居中或用多卡网格（如 6 卡用 `2/3/6` 整除列数，无 `5+1` 孤儿），每栏一个标题。
 - [ ] 设置页宽屏左栏 sticky 锚定（`top: 24px`），右栏顶部带分类摘要头卡（`56×56` 圆角图标 + Title 2 加粗 + 说明），透明度滑块带「透明 / 色调」重叠玻璃图标与 `60%` 默认刻度；桌面居中弹窗已隐藏移动端顶部拖拽条（`sm:hidden`）。
 - [ ] 空状态和错误就地显示，不装进大卡片；没有组头和唯一子项同名的情况；图标语义对（设置 = 齿轮）。
 
@@ -73,10 +73,10 @@ description: 近乎 1:1 还原 Apple iOS 26/27 的 Liquid Glass（液态玻璃�
 - [ ] 默认 `--lg-opacity: 0.6` 平衡雾化扩散（工具栏 `~4.9px` / 浮层 `~6.0px`，`stdDeviation = blurPx` 1:1 对齐）；边缘有可见透镜弯折与克制 RGB 色散；`--lg-spec: 0` + 垂直 `180°` `1px` 上下高光（左右 `24%–76%` 零反光），带 `0.75px` 暗边与克制内斜角，深色下无外侧白光晕；大圆角面板已启用 `.lg-squircle`，顶部与底部浮动栏均使用 `.lg-scroll-edge-top` / `.lg-scroll-edge-bottom`。
 - [ ] 宽屏侧栏（iPadOS/macOS 27）功能图标有彩色指示，不全部灰线框。
 - [ ] 浅色与深色模式、亮背景与暗背景下都可读，文字对比度 ≥ 4.5:1（小号文字）。纯黑背景上能看清玻璃控件的轮廓；纯色背景上它不是"白圆片 + 投影"。
-- [ ] 圆角同心、大圆角是连续曲率；控件尺寸、间距与 tokens.md 一致；字体是 SF Pro / 苹方（Web：`-apple-system` 栈）。
+- [ ] 圆角同心、大圆角是连续曲率；控件尺寸、间距与 tokens.md 一致；菜单遵循 `UIMenu` 规范（左侧固定 `✓` 勾选列 + 行尾图标 + 内嵌高亮胶囊 + 按需顶部双列快捷头）；字体是 SF Pro / 苹方（Web：`-apple-system` 栈）。
 
 **手感**
-- [ ] 所有动画是弹簧，可中途打断并反向，不跳帧；拖动松手时速度连续；菜单/浮层使用单水滴原地液态形变 `LiquidGlass.createMorph` 从触发器长出并持续保持 `refract`（`filterPool` + `Image.decode()` 门控，`t=0ms` 零不透明灰块闪烁）。
+- [ ] 所有动画是弹簧，可中途打断并反向，不跳帧；拖动松手时速度连续；菜单/浮层使用单水滴原地液态形变 `LiquidGlass.createMorph` 从触发器长出（`.lg-popover` 固定 GPU `fallback` 防形变/切月闪烁、玻璃触发器直接挂 `.lg-glass` 防 Backdrop Root 闪跳、展开/收回单位和交叉淡入淡出且临界阻尼安静落定，禁止收尾 WAAPI `scale(0.95)` 跳变）。
 - [ ] **展开与收回双向动画完整**：所有菜单/选择器分离 `open` 与 `mounted` 双标志并在 `morph.close()` 回调后卸载；Sheet 退场落定才卸载；侧边栏收起延迟 `visibility`；折叠区双向过渡；点外部 / `Escape` / 选中后均平滑收回触发器，绝不瞬间消失。
 - [ ] 每次触碰都有即时按压反馈，移出控件松手不触发。
 - [ ] 120Hz 设备上流畅（Web：只动画 `transform`/`opacity`，折射贴图只在尺寸变化时重建）。

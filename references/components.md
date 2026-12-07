@@ -1,6 +1,6 @@
 # iOS 27 高还原组件蓝图（Component Blueprints）
 
-本文件把难做对、最容易“露馅”的 10 类 iOS 27 组件与页面骨架沉淀为可直接落地的几何尺寸、DOM 结构、CSS 配方、弹簧参数与避坑点。写具体组件前先查对应小节，不要凭印象手写。
+本文件把难做对、最容易“露馅”的 10 类 iOS 27 组件与页面骨架沉淀为可直接落地的几何尺寸、DOM 结构、CSS 配方、弹簧参数与避坑点。写具体组件前先查对应小节，**可直接复制完整 HTML/CSS/JS 代码模板见 [templates.md](templates.md)**。
 
 ---
 
@@ -97,12 +97,12 @@
 
 - **阶梯尺寸**：`sm` `min-h-[34px]` / `md` `min-h-[44px]` / `lg` `min-h-[52px]`，全胶囊 `rounded-full font-semibold`。**禁用态**用中性 `bg-fill text-label-3`（不要给蓝色主按钮整体加 `opacity-40`，会变成洗白蓝按钮抢视觉主次）。
 - **文案**：禁止按钮内硬编码 Unicode 箭头（`→` / `←`）或书名号引号（`「」`），统一用简短动词 + 矢量 `chevron-right`；KPI 数值与小标签加 `whitespace-nowrap tabular-nums` 防换行跳动。
-- **6 档核心样式（浅色 / `:where(.dark)`）**：
-  - `filled`（`.glassProminent`，全屏唯一主提交）：`linear-gradient(180deg, #0E7EFF, #0066E0)`（深色 `#1A8FFF → #0A74EC`）+ 垂直 `180°` `1px` `::before` 高光环（`0% .34 / 12% .06 / 24%–76% 0 / 88% .05 / 100% .22`）+ 顶部 `1px` 内亮边 + `0.75px` 轮廓 + 柔和蓝光晕。
-  - `destructive`：同级垂直红渐变 `#E8342A → #C41910`（深色 `#E02E24 → #C41910`）+ 同级垂直高光环。
+- **6 档核心样式（浅色 / `:where(.dark)`，扁平克制，禁止拟物凹凸斜角）**：
+  - `filled`（`.glassProminent`，全屏唯一主提交）：均匀扁平纯色半透明玻璃底 `rgba(0,122,255,.94)`（深色 `rgba(26,136,255,.94)`）+ `backdrop-filter: blur(8px) saturate(1.4)` + 极微弱 `1px` `::before` 顶底高光环（`0% .22 / 14% .04 / 24%–76% 0 / 86% .03 / 100% .12`）+ 轻柔中性投影（**禁止**上亮下暗垂直渐变与 `inset 0 1px` / `inset 0 -1px` 凸起斜角）。
+  - `destructive`：同级扁平系统红 `rgba(255,59,48,.94)`（深色 `rgba(255,69,58,.92)`）+ 同级极弱高光环。
   - `glass`（工具栏/浮层辅助按钮）：`.lg-glass` 真实液态玻璃，**仅浮在多彩/滚动内容上方**，不放纯白卡片内。
-  - `tinted`：`rgb(0 122 255 / .12)`（深色 `rgb(10 132 255 / .22)`）+ `0.5px` 顶高光与蓝细边。
-  - `gray`：`tertiarySystemFill`（`.12` / 深色 `.24`）+ `0.5px` 顶高光与细边。
+  - `tinted`：`rgb(0 122 255 / .12)`（深色 `rgb(10 132 255 / .22)`）+ 扁平 `0.5px` 细边。
+  - `gray`：`tertiarySystemFill`（`.12` / 深色 `.24`）+ 扁平 `0.5px` 细边。
   - `plain`：纯文字色，悬停 `hover:bg-blue/10`。
 - **WCAG 小字墨水对（`Badge` / 行情涨跌）**：大面积填充和 K 线保留系统亮色；12–14pt 小文字/徽标必须用高对比墨水色（浅色如 `#0062CC` / `#C41C10` / `#146C33` / `#B25000`，深色如 `#4DA3FF` / `#FF6961` / `#30D158` / `#FF9F0A`），确保对比度 `≥ 4.5:1`。
 
@@ -110,10 +110,16 @@
 
 ## 8. 原地形变弹层 (`Select` / `DatePicker` / `TimePicker` / `Menu`)
 
-- **触发器分档**：工具栏内用 `36px` 胶囊（或 `.lg-glass`）；表单卡片内用 `rounded-[10px] min-h-10` `tertiarySystemFill`（`12%` / 深色 `24%`）。
-- **浮层容器**：`Teleport` 到 `body`，`fixed z-[75] lg-glass lg-popover lg-squircle rounded-[26px]`，测量定位 `measure()` + `clampToViewport()`，内部通过 `filterPool` + `Image.decode()` 持续保持 `refract`。
+- **触发器分档**：工具栏内用 `36px` 胶囊（若用 `.lg-glass`，**必须把 `.lg-glass` 直接挂在传给 `createMorph` 的外层 `trigger` 容器上**，禁止放在内层子 `<span>` 防止 Backdrop Root 闪跳，且不加 `overflow-hidden`）；表单卡片内用 `rounded-[10px] min-h-10` `tertiarySystemFill`（`12%` / 深色 `24%`）。
+- **浮层容器**：`Teleport` 到 `body`，`fixed z-[75] lg-glass lg-popover lg-squircle rounded-[26px]`，测量定位 `measure()` + `clampToViewport()`；`.lg-popover` 固定走 GPU `fallback`（`data-lg-mode="fallback"`），避免展开期 SVG 解码跳闪与切月高度变化重建闪烁；`createMorph` 使用单位和交叉淡入淡出与临界阻尼 `bounce = 0` 收回，禁止落定后追加 WAAPI `scale(0.95)` 跳变。
 - **强制双标志双向生命周期**：必须分离 `open`（逻辑开关）与 `mounted`（DOM 挂载），**所有关闭入口（点击外部、`Escape`、选中条目、再点触发器、点完成）统一调用 `hide()` → `morph.close(() => { mounted = false })`**，彻底杜绝“只有展开没有收回”。
 - **`DatePicker` 细节**：上方若带横向快捷日期胶囊条，容器右侧加 `mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 20px), transparent 100%)` 暗示可横滑；底部确认/关闭按钮用 `rounded-full` 胶囊；日期网格用 `tabular-nums`。
+
+### 8.1 `UIMenu` 内部结构规范（iPadOS 27 实机）
+- **顶部双列快捷图标头（按需）**：高频方向/视图切换（如`降序 | 升序`）放在菜单最顶部 `grid-cols-2`，采用图标 + `11pt` 标签上下排布 + 圆角胶囊高亮，下接内缩 `8px` 的 `hairline-b` 分隔线。
+- **左侧固定宽度 `✓` 勾选列 + 右侧线性图标**：单选/多选菜单行左端预留 `16px` 固定宽度的 `✓` 列，确保所有文字纵向严格左对齐；关联线性图标紧贴行尾。
+- **内嵌悬停胶囊高亮**：行高 `min-h-10`（`40px`），左右距菜单外框留 `6–8px` 内边距，悬停/按压与选中均呈 `rounded-full` 内嵌胶囊而非贴边直角矩形。
+- **独立二级玻璃子菜单（按需）**：展开子菜单时在主菜单旁隔 `8px` 弹出另一枚独立 `.lg-glass.lg-popover`，同时父行维持选中胶囊态。
 
 ---
 
@@ -122,7 +128,7 @@
 ### 9.1 浮动侧边栏 (`Sidebar`)
 - 离窗口三边 `8px`（`top-2 bottom-2 left-2`），`w-[260px] rounded-[22px] lg-squircle`，内容背景延伸到侧栏下方。
 - **收起/展开双向动画**：收起时 `transform: translateX(calc(-100% - 16px))`、`boxShadow: none`、**`transition: transform 0.36s var(--qm-spring), visibility 0s linear 0.36s`**（`visibility: hidden` 必须延迟到滑出后！）；展开时 `visibility: visible` 立刻生效（`0s`）。
-- **侧栏右上角切换圆盘 (`.qm-sidebar-toggle`)**：展开时放在侧栏自身右上角，采用带垂直 `180°` `1px` `::before` 高光环（`24%–76%` 透明）+ 渐变实底 + 轻抬升阴影的高光圆盘（不叠二次 `backdrop-filter`）；收起后才在主区域导航栏最左侧显示圆形 `.lg-glass` 开关。
+- **侧栏右上角切换圆盘 (`.qm-sidebar-toggle`)**：展开时放在侧栏自身右上角，采用带垂直 `180°` `1px` `::before` 高光环（`24%–76%` 透明）+ 渐变实底 + 轻抬升阴影的高光圆盘（不叠二次 `backdrop-filter`）；**收起后**在顶栏正中转为 `44px`（`h-11`）合并液态玻璃浮动 Tab 胶囊（`[显示边栏图标] | 主导航分段…`，配弹簧滑动指示块），且同排所有顶栏玻璃控件严格等高 `44px`。
 
 ### 9.2 浮动底部栏 (`TabBar`)
 - **几何与安全区**：高 `min 62px`，左右边距 `clamp(16px, 5.2vw, 21px)`，离底 `max(21px, env(safe-area-inset-bottom) + 8px)`，选中的液滴高 `54px`（内嵌 `4px`）。
