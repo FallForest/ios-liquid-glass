@@ -7,7 +7,7 @@ description: 近乎 1:1 还原 Apple iOS 26/27 的 Liquid Glass（液态玻璃�
 
 目标：做出来的东西放在 iPhone 截图旁边，看不出是仿的。要做到这一点需要三层同时到位：
 
-1. **骨架**：导航结构、布局、间距、组件选型符合 iOS 规范（[references/layout.md](references/layout.md)）。
+1. **骨架**：导航结构、布局、间距、组件选型符合 iOS 规范（[references/layout.md](references/layout.md)），具体控件与设置页按实战蓝图（[references/components.md](references/components.md)）像素级落地。
 2. **材质**：折射、高光、自适应、层级、同心圆角（本文件六条原则 + [references/tokens.md](references/tokens.md)）。
 3. **手感**：弹簧动效、按压反馈、文案和细节（[references/motion.md](references/motion.md)、[references/polish.md](references/polish.md)）。
 
@@ -26,7 +26,7 @@ description: 近乎 1:1 还原 Apple iOS 26/27 的 Liquid Glass（液态玻璃�
    - 需要兼容 iOS 18 及以下的原生项目：读 swiftui.md 末尾的"降级"小节。
    - Web / 跨端（React、Vue、Electron、小程序 WebView 等）：读 [references/web.md](references/web.md)。**硬规则：把 [assets/liquid-glass.js](assets/liquid-glass.js) 和 [assets/liquid-glass.css](assets/liquid-glass.css) 原样复制进项目（如 `src/vendor/liquid-glass/`），不要自己重写引擎；要改就改 skill 的资产再复制。** [assets/demo.html](assets/demo.html) 是可运行的完整示例，[assets/lab.html](assets/lab.html) 是 5×5 材质测试台，[scripts/shoot.mjs](scripts/shoot.mjs) 是截图工具。**先跑 `lab.html` 截图确认引擎正常，做完再用 `shoot.mjs` 截自己的页面并按清单逐条对照。** 动手前先读 web.md 的「常见坑」（尤其是 sRGB 颜色空间、`@property` 注册、Chromium 判定、向内采样、button 重置、hidden 失效、深色下玻璃要比背景亮等）；用 Vue / React / Tailwind 的再读「框架集成」。另外照 polish.md §10 加上 Web 专项设置（viewport、安全区、去点击高亮等）。
 2. **先定骨架，再上材质**：读 [references/layout.md](references/layout.md)，回答开头三个问题（导航层级、内容形态、主操作），选定导航模式和组件（§16 速查表），按 8pt 网格、安全区、边距排好布局。**会在宽窗口里用的（iPad、桌面 Web、Electron）先读 layout.md §15**，按宽度定两套形态：窄屏用 Tab Bar 和推入，宽屏用浮动侧栏和主从并排，内容居中或用网格铺开，不用收缩大标题。这一步在没有任何玻璃效果时就应该已经"像 iOS"。
-3. **取设计参数**：尺寸、圆角、颜色、字体、材质档位全部从 [references/tokens.md](references/tokens.md) 取，不要凭感觉定。
+3. **取设计参数与组件蓝图**：尺寸、圆角、颜色、字体、材质档位全部从 [references/tokens.md](references/tokens.md) 取，不要凭感觉定；写具体控件（输入框、搜索框、设置页、开关、滑块、分段控件、步进器、按钮、原地形变弹层、侧栏、Tab Bar、Modal/Sheet）前**先读 [references/components.md](references/components.md)**，直接复用其几何、双标志生命周期、CSS 配方与轨道透镜算式。
 4. **上材质**：只给控件层上玻璃（原则 4），按六条原则做。
 5. **做动效**：所有动画用弹簧，参数从 [references/motion.md](references/motion.md) 取。每个组件的标志性动效（Tab 液滴、开关透镜、菜单从按钮长出来、Sheet 从浮动卡片变全屏）都在里面有拆解。
 6. **打磨细节与文案**：按 [references/polish.md](references/polish.md) 处理连续曲率圆角、按压态、滚动、时间数字格式、文案措辞、无障碍。
