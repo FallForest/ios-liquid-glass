@@ -10,7 +10,7 @@
 @property --lg-refract {
   syntax: '<number>';
   inherits: true;
-  initial-value: 31.2;
+  initial-value: 27.6;
 }
 @property --lg-blur {
   syntax: '<length>';
@@ -38,7 +38,7 @@
 /* ---------- 材质档位（默认 = iOS 27 regular） ---------- */
 .lg-glass {
   --lg-blur: calc(0.8px + var(--lg-opacity) * 6.8px);
-  --lg-refract: calc(42 - var(--lg-opacity) * 18);
+  --lg-refract: calc(36 - var(--lg-opacity) * 14);
   --lg-dispersion: calc(0.095 * (1 - var(--lg-opacity) * 0.55));
   --lg-tint: rgba(255, 255, 255, calc(.16 + var(--lg-opacity) * .44));
   --lg-edge: rgba(0, 0, 0, calc(.10 + var(--lg-opacity) * .08));
@@ -51,6 +51,7 @@
     rgba(255, 255, 255, 0) 56%,
     rgba(255, 255, 255, .03) 100%);
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   border-radius: var(--lg-radius);
   /* 按压泛光 + 悬停流光 + 表面光泽 + 深色提亮层 + tint */
@@ -128,6 +129,7 @@
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
   pointer-events: none;
+  z-index: 1;
 }
 /* iOS 27 双重立体暗边与受光内斜角 */
 .lg-glass::after {
@@ -141,11 +143,12 @@
     inset 0 1.5px 2px var(--lg-bevel-top),
     inset 0 -1px 2px var(--lg-bevel-bot);
   pointer-events: none;
+  z-index: 1;
 }
 
-/* ---------- 深色模式：玻璃要比纯黑背景亮 ---------- */
+/* ---------- 深色模式：同时支持系统 prefers-color-scheme 与手动 .dark / [data-theme="dark"] ---------- */
 @media (prefers-color-scheme: dark) {
-  .lg-glass {
+  :root:not(.light):not([data-theme="light"]) .lg-glass {
     --lg-sheen: linear-gradient(168deg,
       rgba(255, 255, 255, .06) 0%,
       rgba(255, 255, 255, .01) 28%,
@@ -155,22 +158,51 @@
     --lg-lift: linear-gradient(0deg,
       rgba(255, 255, 255, calc(.04 + var(--lg-opacity) * .03)),
       rgba(255, 255, 255, calc(.04 + var(--lg-opacity) * .03)));
-    --lg-tint: rgba(34, 34, 38, calc(.18 + var(--lg-opacity) * .40));
+    --lg-tint: rgba(28, 28, 30, calc(.18 + var(--lg-opacity) * .40));
     --lg-edge: rgba(0, 0, 0, calc(.28 + var(--lg-opacity) * .14));
     --lg-bevel-top: rgba(255, 255, 255, .05);
     --lg-bevel-bot: rgba(0, 0, 0, .18);
     --lg-fg: #f2f2f7;
     --lg-shadow: 0 8px 24px rgba(0, 0, 0, .42), 0 1px 3px rgba(0, 0, 0, .28);
   }
-  .lg-glass[data-lg="regular-26"] {
+  :root:not(.light):not([data-theme="light"]) .lg-glass[data-lg="regular-26"] {
     --lg-tint: rgba(28, 28, 30, calc(.12 + var(--lg-opacity) * .62));
   }
-  .lg-glass[data-lg="clear"] {
+  :root:not(.light):not([data-theme="light"]) .lg-glass[data-lg="clear"] {
     --lg-lift: linear-gradient(0deg,
       rgba(255, 255, 255, calc(.06 - var(--lg-opacity) * .04)),
       rgba(255, 255, 255, calc(.06 - var(--lg-opacity) * .04)));
     --lg-tint: rgba(0, 0, 0, calc(.08 + var(--lg-opacity) * .6));
   }
+}
+:root.dark .lg-glass,
+[data-theme="dark"] .lg-glass {
+  --lg-sheen: linear-gradient(168deg,
+    rgba(255, 255, 255, .06) 0%,
+    rgba(255, 255, 255, .01) 28%,
+    rgba(255, 255, 255, 0) 56%,
+    rgba(255, 255, 255, .02) 100%);
+  --lg-rim-spec: 0.48;
+  --lg-lift: linear-gradient(0deg,
+    rgba(255, 255, 255, calc(.04 + var(--lg-opacity) * .03)),
+    rgba(255, 255, 255, calc(.04 + var(--lg-opacity) * .03)));
+  --lg-tint: rgba(28, 28, 30, calc(.18 + var(--lg-opacity) * .40));
+  --lg-edge: rgba(0, 0, 0, calc(.28 + var(--lg-opacity) * .14));
+  --lg-bevel-top: rgba(255, 255, 255, .05);
+  --lg-bevel-bot: rgba(0, 0, 0, .18);
+  --lg-fg: #f2f2f7;
+  --lg-shadow: 0 8px 24px rgba(0, 0, 0, .42), 0 1px 3px rgba(0, 0, 0, .28);
+}
+:root.dark .lg-glass[data-lg="regular-26"],
+[data-theme="dark"] .lg-glass[data-lg="regular-26"] {
+  --lg-tint: rgba(28, 28, 30, calc(.12 + var(--lg-opacity) * .62));
+}
+:root.dark .lg-glass[data-lg="clear"],
+[data-theme="dark"] .lg-glass[data-lg="clear"] {
+  --lg-lift: linear-gradient(0deg,
+    rgba(255, 255, 255, calc(.06 - var(--lg-opacity) * .04)),
+    rgba(255, 255, 255, calc(.06 - var(--lg-opacity) * .04)));
+  --lg-tint: rgba(0, 0, 0, calc(.08 + var(--lg-opacity) * .6));
 }
 
 /* ---------- 按压交互（泛光在 .lg-glass 背景第一层，由 --lg-glare 驱动） ---------- */
@@ -203,6 +235,10 @@
 /* ---------- 连续曲率超椭圆（仅用于面板/卡片/Sheet/侧栏，绝不用于 9999px 胶囊） ---------- */
 @supports (corner-shape: squircle) {
   .lg-squircle { corner-shape: squircle; }
+  .lg-squircle::before,
+  .lg-squircle::after {
+    corner-shape: inherit;
+  }
 }
 
 /* ---------- iOS 27 渐进模糊滚动边缘 ---------- */
@@ -212,10 +248,16 @@
   pointer-events: none;
 }
 @media (prefers-color-scheme: dark) {
-  .lg-scroll-edge-top,
-  .lg-scroll-edge-bottom {
+  :root:not(.light):not([data-theme="light"]) .lg-scroll-edge-top,
+  :root:not(.light):not([data-theme="light"]) .lg-scroll-edge-bottom {
     --lg-scroll-rgb: 0, 0, 0;
   }
+}
+:root.dark .lg-scroll-edge-top,
+:root.dark .lg-scroll-edge-bottom,
+[data-theme="dark"] .lg-scroll-edge-top,
+[data-theme="dark"] .lg-scroll-edge-bottom {
+  --lg-scroll-rgb: 0, 0, 0;
 }
 .lg-scroll-edge-top {
   -webkit-backdrop-filter: blur(2px);
@@ -336,7 +378,7 @@
     0 0 0 0.5px rgba(0, 0, 0, .06);
 }
 @media (prefers-color-scheme: dark) {
-  .lg-btn-prominent {
+  :root:not(.light):not([data-theme="light"]) .lg-btn-prominent {
     background: linear-gradient(180deg, #1A8FFF 0%, #0A74EC 100%);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, .36),
@@ -344,12 +386,28 @@
       0 0 0 0.75px rgba(255, 255, 255, .18),
       0 3px 12px rgba(10, 132, 255, .28);
   }
-  .lg-btn-secondary {
+  :root:not(.light):not([data-theme="light"]) .lg-btn-secondary {
     background: rgba(118, 118, 128, .24);
     box-shadow:
       inset 0 0.5px 0 rgba(255, 255, 255, .14),
       0 0 0 0.5px rgba(255, 255, 255, .10);
   }
+}
+:root.dark .lg-btn-prominent,
+[data-theme="dark"] .lg-btn-prominent {
+  background: linear-gradient(180deg, #1A8FFF 0%, #0A74EC 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .36),
+    inset 0 -1px 1.5px rgba(0, 0, 0, .32),
+    0 0 0 0.75px rgba(255, 255, 255, .18),
+    0 3px 12px rgba(10, 132, 255, .28);
+}
+:root.dark .lg-btn-secondary,
+[data-theme="dark"] .lg-btn-secondary {
+  background: rgba(118, 118, 128, .24);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, .14),
+    0 0 0 0.5px rgba(255, 255, 255, .10);
 }
 
 /* ---------- 浮层 / 菜单 / 选择器平衡扩散玻璃（压在密集文字/数字上保持可读且保留清晰边缘折射） ---------- */
@@ -360,9 +418,13 @@
   --lg-tint: rgba(255, 255, 255, calc(.24 + var(--lg-opacity) * .42));
 }
 @media (prefers-color-scheme: dark) {
-  .lg-glass.lg-popover {
-    --lg-tint: rgba(34, 34, 38, calc(.26 + var(--lg-opacity) * .40));
+  :root:not(.light):not([data-theme="light"]) .lg-glass.lg-popover {
+    --lg-tint: rgba(28, 28, 30, calc(.26 + var(--lg-opacity) * .40));
   }
+}
+:root.dark .lg-glass.lg-popover,
+[data-theme="dark"] .lg-glass.lg-popover {
+  --lg-tint: rgba(28, 28, 30, calc(.26 + var(--lg-opacity) * .40));
 }
 
 /* ---------- iOS 27 Stepper（UIStepper 胶囊） ---------- */
@@ -378,10 +440,17 @@
     0 0 0 0.5px rgba(0, 0, 0, .06);
 }
 @media (prefers-color-scheme: dark) {
-  .lg-stepper {
+  :root:not(.light):not([data-theme="light"]) .lg-stepper {
     background: rgba(118, 118, 128, .24);
     box-shadow:
       inset 0 0.5px 0 rgba(255, 255, 255, .14),
       0 0 0 0.5px rgba(255, 255, 255, .10);
   }
+}
+:root.dark .lg-stepper,
+[data-theme="dark"] .lg-stepper {
+  background: rgba(118, 118, 128, .24);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, .14),
+    0 0 0 0.5px rgba(255, 255, 255, .10);
 }

@@ -77,6 +77,7 @@ description: 近乎 1:1 还原 Apple iOS 26/27 的 Liquid Glass（液态玻璃�
 
 **手感**
 - [ ] 所有动画是弹簧，可中途打断并反向，不跳帧；拖动松手时速度连续；菜单/浮层使用单水滴原地液态形变 `LiquidGlass.createMorph` 从触发器长出并持续保持 `refract`（`filterPool` + `Image.decode()` 门控，`t=0ms` 零不透明灰块闪烁）。
+- [ ] **展开与收回双向动画完整**：所有菜单/选择器分离 `open` 与 `mounted` 双标志并在 `morph.close()` 回调后卸载；Sheet 退场落定才卸载；侧边栏收起延迟 `visibility`；折叠区双向过渡；点外部 / `Escape` / 选中后均平滑收回触发器，绝不瞬间消失。
 - [ ] 每次触碰都有即时按压反馈，移出控件松手不触发。
 - [ ] 120Hz 设备上流畅（Web：只动画 `transform`/`opacity`，折射贴图只在尺寸变化时重建）。
 - [ ] 文案符合 polish.md §7（"好"不是"确定"，用"你"，中英文间加空格，会再要求输入的按钮带"…"）。

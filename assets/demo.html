@@ -204,12 +204,12 @@
   .toolbar-expanded[hidden] { display: none; }  /* display:flex 会盖过 hidden 属性 */
   .toolbar-expanded .icon-btn { width: 46px; }
 
-  /* 透明度滑块面板 */
+  /* 透明度滑块面板（从更多按钮原地展开/收回） */
   .panel {
-    position: absolute; left: 16px; right: 16px; top: 110px; z-index: 6;
-    padding: 14px 16px; display: none;
+    position: absolute; left: 16px; right: 16px; top: 66px; z-index: 6;
+    --lg-radius: 26px;
+    padding: 14px 16px;
   }
-  .panel.show { display: block; }
   .panel label { font-size: 13px; color: rgba(60,60,67,.6); display: flex;
     justify-content: space-between; margin-bottom: 6px; }
   .panel input[type=range] { width: 100%; accent-color: #007aff; }
@@ -239,11 +239,13 @@
     </div>
   </div>
 
-  <!-- 透明度滑块（iOS 27） -->
-  <div class="lg-glass lg-squircle panel" id="panel">
-    <label>玻璃透明度 <span id="opLabel">60%（默认）</span></label>
-    <input type="range" id="opSlider" min="0" max="100" value="60"
-           aria-label="玻璃透明度，0 为超清透，100 为完全着色">
+  <!-- 透明度滑块（iOS 27 · 单水滴原地展开与收回） -->
+  <div class="lg-glass lg-popover lg-squircle panel" id="panel" hidden>
+    <div id="panelInner">
+      <label>玻璃透明度 <span id="opLabel">60%（默认）</span></label>
+      <input type="range" id="opSlider" min="0" max="100" value="60"
+             aria-label="玻璃透明度，0 为超清透，100 为完全着色">
+    </div>
   </div>
 
   <div class="scroller" id="scroller">
@@ -555,10 +557,40 @@
     }
   });
 
-  /* ---------- 透明度滑块面板 ---------- */
+  /* ---------- 透明度滑块面板（展开 + 收回双态生命周期示例） ---------- */
   var panel = document.getElementById("panel");
-  document.getElementById("more").addEventListener("click", function () {
-    panel.classList.toggle("show");
+  var panelInner = document.getElementById("panelInner");
+  var moreBtn = document.getElementById("more");
+  var panelOpen = false;
+  var panelMorph = null;
+  function openPanel() {
+    if (panelOpen) return;
+    panelOpen = true;
+    panel.hidden = false;
+    if (panelMorph) panelMorph.stop();
+    panelMorph = LG.createMorph(panel, { content: panelInner, trigger: moreBtn });
+    panelMorph.open(LG.menuFrame(moreBtn));
+  }
+  function closePanel() {
+    if (!panelOpen) return;
+    panelOpen = false;
+    if (panelMorph) {
+      panelMorph.close(function () { panel.hidden = true; });
+    } else {
+      panel.hidden = true;
+    }
+  }
+  moreBtn.addEventListener("click", function () {
+    if (panelOpen) closePanel();
+    else openPanel();
+  });
+  document.addEventListener("pointerdown", function (e) {
+    if (!panelOpen) return;
+    if (panel.contains(e.target) || moreBtn.contains(e.target)) return;
+    closePanel();
+  }, true);
+  document.addEventListener("keydown", function (e) {
+    if (panelOpen && e.key === "Escape") closePanel();
   });
   var op = document.getElementById("opSlider");
   var opLabel = document.getElementById("opLabel");

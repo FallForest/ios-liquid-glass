@@ -98,6 +98,12 @@ x = 超出量, d = 尺寸（滚动方向的视口长度）, c = 系数
 - **水珠聚合收起（"水珠聚合"）**：内容在收起前半段迅速清空（只留纯液态玻璃水珠），`axisX` 先向内收拢（`0.62×`），`axisY` 紧随其后 1:1 聚合落回原按钮几何轮廓，末段交叉淡入原触发器并给原按钮一个极轻的**承接回弹**（`scale 0.95 → 1.03 → 1`）
 - **Web 性能与光学一致性要点**：直接复用 `LiquidGlass.createMorph(menuEl, { content, trigger })` 与 `LiquidGlass.menuFrame(triggerEl)`；双轴弹簧在**同一个 rAF 循环**内积分并合并为每 rAF 只写 1 次 DOM；全程仅驱动 `transform` 与 `opacity`（禁止 `rotateX` 硬翻板或逐帧改写 `border-radius`）。`.lg-popover` 浮层通过 `filterPool`（24 项 LRU 缓存）+ `Image.decode()` 门控**持续保持在 `refract` 模式**（冷首次打开在解码前保留 CSS `backdrop-filter`，绝不出现 `t=0ms` 不透明灰块；再次打开从第 0 帧起直接命中已解码 `<filter>`，静止落定后只清 inline `transform`/`will-change`，不切模式不跳闪）。
 
+### 展开与收回双态生命周期（绝不"只展开不收回"）
+1. **菜单 / 浮层 / 日期与时间选择器**：**必须分离 `open`（逻辑开关）与 `mounted`（DOM 挂载）双标志**。点触发器打开时 `open = true; mounted = true`；点击外部、按 `Escape`、选中条目、再点触发器或点完成关闭时，只先将 `open = false` 防止重复触发，**`mounted = false` 必须放在 `morph.close(() => { mounted = false })` 回调里**。禁止 `v-if="open"` + 直接 `open = false`，否则 DOM 在第 0 帧即被销毁、收回动画 0 帧即消失。
+2. **Sheet / Modal**：同样采用 `props.open` + `mounted` 双标志与**单一 `Spring`**（入场 `0.5s / bounce 0.08`，退场 `0.36s / bounce 0`），退场落定回调才置 `mounted = false`；背景页面 `#app` 的 `scale(.92)` 随同一标量同步退回 `1` 并清除 inline 样式。
+3. **浮动侧边栏展开 / 收起**：收起滑出时 `transform: translateX(calc(-100% - 16px))`，`visibility: hidden` 必须**延迟到滑出动画结束**（`visibility 0s linear 0.36s`）；展开时 `visibility: visible` 立刻生效（`0s`），绝不在收起第 0 帧隐藏元素。
+4. **设置页折叠区（Accordion）**：展开与收起均需双向平滑过渡（`grid-template-rows: 0fr ↔ 1fr` + `opacity`）并配合 `chevron.down` `rotate-180` 旋转，禁止裸 `v-if` 瞬闪。
+
 ### 玻璃融合 / 分离（metaball）
 - 两块玻璃距离 < spacing 时，中间长出"桥"连接；距离增大时桥变细、拉丝、断开（断开瞬间两侧轻微回弹）
 - Web：用 SVG goo 滤镜（blur → alpha 阈值）生成合并形状作为玻璃的遮罩，见 web.md

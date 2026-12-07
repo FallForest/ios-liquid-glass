@@ -698,6 +698,7 @@
   /* ===================== 单水滴原地液态形变（菜单 / 浮层从触发器长出） ===================== */
   function menuFrame(el) {
     if (!el || !el.getBoundingClientRect) return { left: 0, top: 0, width: 1, height: 1, radius: 0 };
+    el.style.transform = "";
     var rect = el.getBoundingClientRect();
     var raw = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
     return {
@@ -724,6 +725,7 @@
       };
     }
 
+    el.style.transform = "";
     var rect = el.getBoundingClientRect();
     var target = {
       left: rect.left,
@@ -925,6 +927,7 @@
         }
 
         el.style.transition = "";
+        el.style.pointerEvents = "";
         el.style.transformOrigin = "0 0";
         el.style.willChange = "transform, opacity";
         if (content) {
@@ -945,10 +948,18 @@
         startLoop();
       },
       close: function (finished) {
+        if (closing) {
+          if (finished) {
+            var prevDone = done;
+            done = prevDone ? function () { prevDone(); finished(); } : finished;
+          }
+          return;
+        }
         done = finished || null;
         var finish = function () {
           clearCompositorHints();
           restoreTrigger();
+          el.style.pointerEvents = "";
           var f = done;
           done = null;
           if (f) f();
@@ -956,12 +967,15 @@
         if (reducedMotion) {
           stopLoop();
           restoreTrigger();
+          el.style.pointerEvents = "none";
           el.style.transition = "opacity 0.2s ease-out";
           el.style.opacity = "0";
           setTimeout(finish, 200);
           return;
         }
         closing = true;
+        el.style.transformOrigin = "0 0";
+        el.style.pointerEvents = "none";
         el.style.willChange = "transform, opacity";
         if (content) content.style.willChange = "transform, opacity";
         axisX.target = 0;
@@ -970,11 +984,20 @@
         axisY.target = 0;
         axisY.duration = duration * 0.74;
         axisY.bounce = 0.06;
+        render();
         startLoop();
       },
       stop: function () {
         stopLoop();
         done = null;
+        closing = false;
+        el.style.transform = "";
+        el.style.opacity = "";
+        el.style.pointerEvents = "";
+        if (content) {
+          content.style.opacity = "";
+          content.style.transform = "";
+        }
         clearCompositorHints();
         restoreTrigger();
       },

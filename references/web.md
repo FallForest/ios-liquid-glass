@@ -6,7 +6,7 @@
 
 `backdrop-filter: blur()` 只能做出"毛玻璃"。液态玻璃的辨识度是**边缘透镜折射**：靠近边缘的背景被向内弯折压缩，中心几乎通透。做法：
 
-1. **物理折射剖面**：用凸面 squircle 高度函数 `y = (1 - (1 - u)^4)^0.25` 配合斯涅尔定律（玻璃折射率 `n = 1.5`）算出边框带内的光线偏移曲线；同时按边缘法线与斜向光源夹角生成镜面高光贴图（`spec`）。位移只发生在边框带（`bezel`），中心保持 `128`（零位移）。
+1. **物理折射剖面**：用凸面 squircle 高度函数 `y = (1 - (1 - u)^4)^0.25` 配合斯涅尔定律（玻璃折射率 `n = 1.5`）算出边框带内的光线偏移曲线，中心叠极轻微 `dx * 10 / dy * 10` 凸面弯月面微放大；外圈镜面高光环由矢量 CSS `::before` 按固定垂直 `180°` 顶底光单独绘制（`--lg-spec: 0`，左右 `24%–76%` 零反光）。位移只发生在边框带（`bezel`）与微放大中心，绝不让边缘向盒外采样。
 2. **SVG 三通道 RGB 色散滤镜链（`sRGB`）**：先用 `<feImage>` 放位移贴图（边框带斯涅尔折射 + 中心 `dx * 10 / dy * 10` 凸面弯月面微放大），对清晰的 `SourceGraphic` **先执行** 3 个 `<feDisplacementMap>` 按 `scaleR / scaleG / scaleB` 采样红/绿/蓝波长通道 → `feColorMatrix` + `feBlend(screen)` 合并色散 → `feColorMatrix(saturate)` 提饱和度 → **再执行**轻度 `feGaussianBlur`（不要先糊再折，否则边缘折弯会被雾化吞掉）。高光环由矢量 CSS `::before` 单独绘制，默认置 `--lg-spec: 0` 跳过位图 `specImg` 以免双采样泛白。`<filter>` 采用 24 项 LRU `filterPool` 复用并通过 `Image.decode()` 门控：冷首次打开在贴图解码完成前保留 CSS `backdrop-filter`（绝不出现不透明灰块），再次打开直接命中共用已解码 `<filter>`，从第 0 帧起呈现连续 `refract`。
 3. 用 `backdrop-filter: url(#滤镜)` 把滤镜作用在元素背后的内容上（仅 Chromium 支持；非 Chromium 自动走 CSS `blur` 降级）。
 4. 元素本身叠：悬停流光 + 按压泛光、表面光泽、极淡的 tint（深色模式额外叠一层白光提亮）、边缘高光环、iOS 27 的 `0.75px` **暗边与受光内斜角**、轻外阴影；大圆角面板加 `.lg-squircle`，导航栏/Tab Bar 下方用 `.lg-scroll-edge-top/bottom` 做三层渐进模糊。
@@ -51,14 +51,38 @@ s.on(v => el.style.transform = `translateX(${v * 200}px)`);
 ```
 手势工具：`LiquidGlass.velocityTracker()`、`LiquidGlass.rubberband(x, d)`、`LiquidGlass.project(pos, vel, rate)`，用法见 motion.md。
 
-菜单 / 弹出框 / 日期选择器从触发器长出时，直接用内置单水滴原地液态形变（Y 先行 + X 滞后 + 速度耦合束腰 + 触发器平滑接力与承接回弹）：
+菜单 / 弹出框 / 日期选择器从触发器长出时，直接用内置单水滴原地液态形变（Y 先行 + X 滞后 + 速度耦合束腰 + 触发器平滑接力与承接回弹）。**硬规则：必须分离 `open`（逻辑态）与 `mounted`（DOM 挂载态）双标志，否则只有展开没有收回动画！**
 ```js
-const morph = LiquidGlass.createMorph(menuEl, {
-  content: contentEl,   // 后半段 0.90→1 渐显；收起前半段先清空
-  trigger: triggerEl,   // 1:1 覆盖起点，收起末段交叉淡入并轻回弹
-});
-morph.open(LiquidGlass.menuFrame(triggerEl));
-// 收起：morph.close(() => { open = false; });
+// ✅ 正确：open 决定 aria-expanded / 逻辑开关；mounted 只在 morph.close() 完成后置 false
+let open = false;
+let mounted = false;
+let morph = null;
+
+async function show() {
+  if (open) return;
+  open = true;
+  mounted = true;
+  await nextTick(); // 等待 DOM 排版出目标几何
+  morph?.stop();
+  morph = LiquidGlass.createMorph(menuEl, {
+    content: contentEl,   // 后半段 0.90→1 渐显；收起前半段先清空
+    trigger: triggerEl,   // 1:1 覆盖起点，收起末段交叉淡入并轻回弹
+  });
+  morph.open(LiquidGlass.menuFrame(triggerEl));
+}
+
+function hide() {
+  if (!open) return;
+  open = false;          // 逻辑态立刻关闭，防止重复触发
+  if (morph) {
+    morph.close(() => { mounted = false; }); // 动画彻底收进触发器后才卸载 DOM！
+    return;
+  }
+  mounted = false;
+}
+// ❌ 致命错误：v-if="open" 并在 morph.close(() => { open = false }) 或直接 open = false
+//    —— 一改 open=false 模板立刻销毁 DOM，收回动画 0 帧即消失！
+// Sheet / Modal 同理：v-if="mounted" + 单一 Spring，退场落定回调才把 mounted 置 false。
 ```
 `SVG stdDeviation` 与 CSS 降级保持 `1:1`（`B = Math.max(0.2, blurPx)`，禁止除以 2），`filterPool`（24 项 LRU）+ `Image.decode()` 保证冷首次打开不闪不透明灰块、后续打开第 0 帧即连续 `refract`。
 
@@ -113,6 +137,8 @@ scroller.addEventListener('scroll', () => {
 5. **每帧的值不要放进响应式状态。** 按压量、拖动位置、弹簧值存在 Vue `ref` / React `state` 里，每帧都会触发一次组件渲染。在 rAF 里直接写 `el.style.transform`，只在手势结束时同步 `v-model` / `onChange`。
 6. **抽屉、浮层不要放在带 transform 的祖先里**（见已知局限 3）。用 Teleport / Portal 挂到 body。
 7. **接入示例（Vue / React）**：把 `assets/liquid-glass.js` 与 `liquid-glass.css` 原样复制到项目（如 `src/vendor/liquid-glass/`），`import './vendor/liquid-glass/liquid-glass.js'` 后从 `window.LiquidGlass` 取用。
+   - **手动切换深浅色**：`liquid-glass.css` 同时响应系统 `prefers-color-scheme: dark` 与 `<html class="dark">` / `[data-theme="dark"]`（以及 `.light` / `[data-theme="light"]` 强制浅色覆盖），设置页的“自动 / 浅色 / 深色”三选一可直接切换类名。
+   - **Vue `<style scoped>` 深色写法**：必须写 `:where(.dark) .foo` 或 `.dark :deep(.foo)`，不要在 `<style scoped>` 里用 `:global(.dark)`。
 
 Vue 3 自定义指令：
 ```js
@@ -165,7 +191,7 @@ export function useLiquidGlass({ pressable = false } = {}) {
 
 11. **藏在屏外的抽屉和面板会漏出阴影。** `translateX(-100%)` 只把盒子移出去，32px 模糊的投影还有一截留在屏幕边缘，成了一条灰带。关闭态要同时去掉阴影，或者在过渡结束后设 `visibility: hidden`（这样也不会被 Tab 键聚焦到）。
 12. **手机宽度要用真实视口测。** Windows 上 headless Chrome 的窗口有最小宽度（≈ 500 ⚠️），`--window-size=402,874` 实际可能按更宽的宽度排版再截掉右边，看起来像"横向溢出"，导航栏右侧按钮也不见了。改用 Playwright 的 `viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true`（或 CDP `Emulation.setDeviceMetricsOverride`），并断言 `document.documentElement.scrollWidth <= innerWidth`。截图里右侧被裁，先排查截图方式，再去改布局。
-13. **深色模式下玻璃要比背景亮。** 纯黑页面上，tint 接近黑、高光又弱的玻璃圆钮会变成看不见的黑圈。深色 tint 用白色 ≈ 8–14%（不是黑色），高光边 α ≥ .25；在纯黑背景上截图，确认能看清轮廓。
+13. **深色模式下玻璃要比纯黑背景亮（且无外侧白圈）。** 纯黑页面上，不能让玻璃隐身也不能加一圈生硬白描边。深色使用白光提亮 `--lg-lift`（`0.04 + 0.03t`）叠深炭底 `--lg-tint: rgba(28, 28, 30, calc(.18 + .40t))`、克制垂直顶底高光 `--lg-rim-spec: 0.48` 与 `--lg-bevel-top: 0.05`；在纯黑背景上截图确认轮廓清晰且无外侧白光晕。
 14. **纯色背景上看不到折射，这是正常的。** 没有内容滚到玻璃下面时，玻璃只剩 tint、高光和阴影。这时要靠高光边和轻微 tint 让它可读，不要加大阴影，否则它就成了"白圆片 + 投影"。要让折射显现，就让内容真的在玻璃下面滚动（layout.md §1），或让背景延伸到侧栏下面（§15）。
 15. **Windows 字体与字重。** `-apple-system` 在 Windows 上会落到 Segoe UI / 微软雅黑。雅黑只有 Light、Regular、Bold 三档：500 落到 Regular，600 和 700 都落到 Bold，所以 Semibold 处的中文会明显偏粗，34pt 大标题也会很重。字体栈见 polish.md §10。Windows 上（`navigator.userAgentData?.platform === 'Windows'` 时给 html 加 class），中文的 600 改用 Regular，靠颜色拉开层级 ⚠️。
 16. **全局焦点规则会画出"大蓝框"。** `*:focus-visible { outline: 3px … }` 在 Chrome 里会命中带 `tabindex` 的滚动容器、程序 `focus()` 过的面板、以及鼠标点击后又按了键的元素，于是整块列表或详情栏外面套一圈蓝框，一眼就是网页。焦点环只给控件、用细 outline 跟随圆角；输入框聚焦用底色变化，不用 `focus:ring-*`；容器一律 `outline: none`。写法见 polish.md §10。
@@ -180,9 +206,14 @@ export function useLiquidGlass({ pressable = false } = {}) {
 22. **禁止双轨玻璃变量覆盖**：业务项目接入 `liquid-glass.js` 时，不得保留旧的极低 `frost`（如 `1.8px`）或极低 `alpha`（如 `0.10`）去覆盖 `liquid-glass.css` 的校准值，否则浮在文字上方时会直接透出底层文字、干扰阅读。
 23. **响应式弹层/Sheet 必须加断点守卫**：仅窄屏显示的 `lg:hidden` Sheet，其 `inert`、滚动锁（`body { position: fixed }`）、`Escape` 拦截与焦点捕获**必须用 `matchMedia` 绑定同一个断点**（如 `(max-width: 1023px)`）。桌面端打开详情走分栏而非 Sheet；若未守卫断点，`inert` 与滚动锁会把整页桌面端的滚轮与点击全部锁死。跨断点缩放窗口时，还需在解除 `inert` 后迁移图表等子实例到当前可见容器。
 24. **外层与子页不要重复叠加底部 Tab Bar 留白**：壳层 `App` 的滚动画布只在窄屏加底部 Tab Bar 安全区留白（如 Tailwind `max-md:pb-[...]`），子页浮动胶囊（如 `PaginationBar`）不要再在窄屏二次把列表和自身高度叠加垫高，桌面端更不能平白裁掉 99px 底部高度。
-25. **动态挂载的形变弹层（`.lg-popover` / DatePicker / Select / Sheet）不要挂 10-primitive SVG 折射滤镜**：`buildMaps()` 的同步 canvas 像素循环 + PNG `toDataURL()` 编码会卡死点击首帧，且每帧缩放/位移会强制 Chromium 重复光栅化 SVG 滤镜。高透明/高模糊的弹层与 Sheet 直接走 GPU 合成的 CSS `backdrop-filter: blur() saturate(1.8)`（保留 `::before` 高光环、`::after` 暗边与 `.lg-squircle`），把 SVG 折射留给常驻悬浮栏/胶囊。
+25. **`.lg-popover` 浮层持续保持光学折射，整屏拖拽 Sheet 才切纯 GPU 模糊**：Menu / DatePicker / TimePicker / Select 等小浮层通过 `filterPool`（24 项 LRU）+ `Image.decode()` 门控持续保持 `refract` 模式，冷首次打开等待贴图解码完成、再次打开第 0 帧直出折射，绝不闪烁不透明灰块。只有全屏大幅拖拽的 **Sheet** 在拖动期间为了避免大面积重复光栅化，直接走 GPU 合成的 `backdrop-filter: blur() saturate(1.8)`（保留 `::before` 垂直高光环、`::after` 暗边与 `.lg-squircle`）。
 26. **禁止在动画循环中逐帧改写 `border-radius`、CSS 自定义属性或全屏 `filter: brightness()`**：在 `corner-shape: squircle` + `backdrop-filter` 元素上逐帧写 `border-radius` 会打断 GPU 合成、触发每帧超椭圆裁剪重建；在整页 `#app` 上逐帧写 `filter: brightness()` 会导致全屏重绘暴跌至 `<30fps`（暗化应完全交给独立 scrim 层的 `opacity`）。
 27. **SVG 折射/高光贴图的 SDF 必须与 CSS `corner-shape: squircle` 同步**：`buildMaps()` 若对 `.lg-squircle`（`superellipse(2)`，即 `L4` 曲线）仍用圆形 `L2` SDF 计算，高光环 `spec` 会向内缩 `≈0.134×r`（3–5px），在圆角处形成一条刺眼的弧线重影；`liquid-glass.js` 已通过读取 `getComputedStyle(el).cornerShape` 自动切换 `L4` SDF 与法线。同时所有位于 `.lg-squircle` 内的绝对定位遮罩层（如 `.qm-sheet-veil`、`::before`/`::after`）必须配 `corner-shape: inherit;`。
+28. **只有展开没有收回动画的 4 个高频元凶（必查）**：
+    - 菜单/日期选择器用 `v-if="open"` 且关闭时直接写 `open = false`：DOM 在第 0 帧被销毁，`morph.close()` 根本没机会播放。必须拆分 `open`（逻辑态）与 `mounted`（DOM 态），并在点击外部、`Escape`、选中项、再点触发器全部走 `hide()` → `morph.close(() => { mounted = false })`；
+    - Sheet / Modal 关闭时直接 unmount：必须用 `mounted` + 单一 `Spring` 的 settle 回调卸载；
+    - 浮动侧边栏收起时立刻设 `visibility: hidden`：必须延迟 `visibility 0s linear 0.36s` 到 `translateX` 滑出之后；
+    - 折叠列表直接套 `v-if`：必须用 `grid-template-rows: 0fr ↔ 1fr` + `opacity` 双向过渡配合箭头旋转。
 
 ## 验证闭环（必跑）
 
@@ -205,21 +236,22 @@ node <skill>/scripts/shoot.mjs http://localhost:5173 page-desk.png  --viewport 1
 看图逐条核对：
 - 零位移对照列与大面板中心（边缘带以内）的条纹、文字和外界完全对齐，无整体错位与色偏；
 - 圆钮、胶囊、Tab Bar 边缘条纹向边弯折压缩，带克制的 RGB 棱镜色散，中心清晰可读；
-- 边缘无黑圈或白圈；高光左上与右下亮、两侧暗，且 `0.75px` 暗边与内斜角体现出玻璃厚度；
+- 边缘无黑圈或外侧白圈；高光垂直 `180°` 上下 `1px` 细腻锐利、左右 `24%–76%` 零反光，且 `0.75px` 暗边与内斜角体现出玻璃厚度，深色下无外侧白光晕；
 - `#F2F2F7` 上不是"白圆片 + 投影"；纯黑上能看清轮廓；深色模式文字可读；
 - `?fallback=1` 降级截图呈干净磨砂且文字可读；`errors=0` 且无横向溢出警告。
 
 **交互 E2E 必测项**（带模拟数据用 Playwright 跑一遍真实点击与滚轮）：
 - 桌面宽屏点开详情/列表项后：`#app` 无 `inert`、`document.body.style.position === ''`；
 - 鼠标放在列表区与图表区（含主图和成交量区）发送 `mouse.wheel`，`scrollTop` 与图表均正常响应；
-- 详情打开态下把视口从桌面缩到手机（`402×874`）再拉回桌面（`1440×900`）：手机态 Sheet 正常锁背景、回到桌面态自动解除 `inert` 且图表迁回桌面容器。
+- 详情打开态下把视口从桌面缩到手机（`402×874`）再拉回桌面（`1440×900`）：手机态 Sheet 正常锁背景、回到桌面态自动解除 `inert` 且图表迁回桌面容器；
+- **展开与收回双向验证**：对所有 Menu、DatePicker、TimePicker、Select、Modal/Sheet、侧边栏与折叠区分别测试「点外部 / 按 Escape / 选中条目 / 点关闭」——收回过程中元素必须可观测地缩回触发器/滑出屏幕，**不能瞬间消失**。
 
 ## 性能
 
 - 只动画 `transform` 和 `opacity`；位移贴图只在尺寸/圆角变化时重建（ResizeObserver，节流）。
 - 弹簧用 rAF + 半隐式欧拉（1/240s 子步），静止时自动停表。
 - 同屏玻璃元素超过 ≈ 12 个时，把不可见的卸载（`LiquidGlass.unmount`）。
-- 动态弹层与 Sheet 形变时走 GPU `backdrop-filter: blur() saturate()`（不挂 SVG 位移滤镜），且不逐帧改写 `border-radius` 或整页 `filter`。
+- `.lg-popover` 浮层通过 `filterPool` + `Image.decode()` 复用已解码 SVG 折射；全屏拖拽 Sheet 走 GPU `backdrop-filter: blur() saturate()`，且动画全程不逐帧改写 `border-radius` 或整页 `filter`。
 
 ## 无障碍
 
