@@ -5,17 +5,17 @@
 @property --lg-opacity {
   syntax: '<number>';
   inherits: true;
-  initial-value: 0;
+  initial-value: 0.6;
 }
 @property --lg-refract {
   syntax: '<number>';
   inherits: true;
-  initial-value: 18;
+  initial-value: 31.2;
 }
 @property --lg-blur {
   syntax: '<length>';
   inherits: true;
-  initial-value: 4px;
+  initial-value: 4.88px;
 }
 @property --lg-dispersion {
   syntax: '<number>';
@@ -24,7 +24,7 @@
 }
 
 :root {
-  --lg-opacity: 0;            /* iOS 27 透明度滑块：0 清透 → 1 全着色 */
+  --lg-opacity: 0.6;          /* iOS 27 透明度滑块：0 清透 → 0.6 平衡默认 → 1 全着色 */
   --lg-spec: 0;               /* 关闭位图 specImg 泛白，改由矢量 ::before 绘制克制上下高光 */
   --lg-rim-spec: 0.78;        /* 矢量高光环强度（深色模式 0.48） */
   --lg-radius: 9999px;
@@ -38,9 +38,9 @@
 /* ---------- 材质档位（默认 = iOS 27 regular） ---------- */
 .lg-glass {
   --lg-blur: calc(0.8px + var(--lg-opacity) * 6.8px);
-  --lg-refract: calc(36 - var(--lg-opacity) * 14);
+  --lg-refract: calc(42 - var(--lg-opacity) * 18);
   --lg-dispersion: calc(0.095 * (1 - var(--lg-opacity) * 0.55));
-  --lg-tint: rgba(255, 255, 255, calc(.18 + var(--lg-opacity) * .55));
+  --lg-tint: rgba(255, 255, 255, calc(.16 + var(--lg-opacity) * .44));
   --lg-edge: rgba(0, 0, 0, calc(.10 + var(--lg-opacity) * .08));
   --lg-bevel-top: rgba(255, 255, 255, .42);
   --lg-bevel-bot: rgba(0, 0, 0, .06);
@@ -155,7 +155,7 @@
     --lg-lift: linear-gradient(0deg,
       rgba(255, 255, 255, calc(.04 + var(--lg-opacity) * .03)),
       rgba(255, 255, 255, calc(.04 + var(--lg-opacity) * .03)));
-    --lg-tint: rgba(28, 28, 30, calc(.15 + var(--lg-opacity) * .7));
+    --lg-tint: rgba(34, 34, 38, calc(.18 + var(--lg-opacity) * .40));
     --lg-edge: rgba(0, 0, 0, calc(.28 + var(--lg-opacity) * .14));
     --lg-bevel-top: rgba(255, 255, 255, .05);
     --lg-bevel-bot: rgba(0, 0, 0, .18);
@@ -318,10 +318,10 @@
   padding: 1px;
   background: linear-gradient(180deg,
     rgba(255, 255, 255, .34) 0%,
-    rgba(255, 255, 255, .06) 14%,
-    rgba(255, 255, 255, 0) 26%,
-    rgba(255, 255, 255, 0) 74%,
-    rgba(255, 255, 255, .05) 86%,
+    rgba(255, 255, 255, .06) 12%,
+    rgba(255, 255, 255, 0) 24%,
+    rgba(255, 255, 255, 0) 76%,
+    rgba(255, 255, 255, .05) 88%,
     rgba(255, 255, 255, .22) 100%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -352,14 +352,16 @@
   }
 }
 
-/* ---------- 浮层 / 菜单 / 选择器高扩散玻璃（压在密集文字/数字上保持可读） ---------- */
+/* ---------- 浮层 / 菜单 / 选择器平衡扩散玻璃（压在密集文字/数字上保持可读且保留清晰边缘折射） ---------- */
 .lg-glass.lg-popover {
-  --lg-blur: calc(10px + var(--lg-opacity) * 8px);
-  --lg-tint: rgba(255, 255, 255, calc(.66 + var(--lg-opacity) * .24));
+  --lg-blur: calc(1.2px + var(--lg-opacity) * 8.0px);
+  --lg-bezel: 28;
+  --lg-refract: calc(40 - var(--lg-opacity) * 14);
+  --lg-tint: rgba(255, 255, 255, calc(.24 + var(--lg-opacity) * .42));
 }
 @media (prefers-color-scheme: dark) {
   .lg-glass.lg-popover {
-    --lg-tint: rgba(28, 28, 30, calc(.72 + var(--lg-opacity) * .20));
+    --lg-tint: rgba(34, 34, 38, calc(.26 + var(--lg-opacity) * .40));
   }
 }
 

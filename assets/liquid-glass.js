@@ -695,6 +695,293 @@
     Array.prototype.forEach.call((root || document).querySelectorAll(".lg-pressable"), bindPressable);
   }
 
+  /* ===================== 单水滴原地液态形变（菜单 / 浮层从触发器长出） ===================== */
+  function menuFrame(el) {
+    if (!el || !el.getBoundingClientRect) return { left: 0, top: 0, width: 1, height: 1, radius: 0 };
+    var rect = el.getBoundingClientRect();
+    var raw = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+    return {
+      left: rect.left,
+      top: rect.top,
+      width: Math.max(1, rect.width),
+      height: Math.max(1, rect.height),
+      radius: Math.min(raw, Math.min(rect.width, rect.height) / 2)
+    };
+  }
+
+  function createMorph(el, opts) {
+    opts = opts || {};
+    var duration = opts.duration == null ? 0.42 : opts.duration;
+    var bounce = opts.bounce == null ? 0.28 : opts.bounce;
+    var content = opts.content || null;
+    var trigger = opts.trigger || null;
+    if (!el) {
+      return {
+        open: function () {},
+        close: function (doneCb) { if (doneCb) doneCb(); },
+        stop: function () {},
+        contentProgress: function () { return 0; }
+      };
+    }
+
+    var rect = el.getBoundingClientRect();
+    var target = {
+      left: rect.left,
+      top: rect.top,
+      width: Math.max(1, rect.width),
+      height: Math.max(1, rect.height)
+    };
+    var SUBSTEP = 1 / 240;
+    var axisX = { v: 0, vel: 0, target: 0, duration: duration * 1.12, bounce: Math.min(0.34, bounce + 0.04) };
+    var axisY = { v: 0, vel: 0, target: 0, duration: duration * 0.94, bounce: bounce };
+
+    var raf = 0;
+    var last = 0;
+    var closing = false;
+    var done = null;
+
+    var anchorX = 0.5;
+    var anchorY = 0;
+    var startSx = 0.25;
+    var startSy = 0.16;
+    var driftX = 0;
+    var driftY = 0;
+    var contentDir = -1;
+
+    function tanhApprox(x) {
+      if (Math.tanh) return Math.tanh(x);
+      var e2x = Math.exp(2 * Math.max(-20, Math.min(20, x)));
+      return (e2x - 1) / (e2x + 1);
+    }
+
+    function stepAxis(axis, dt) {
+      var p = springParams(axis.duration, axis.bounce);
+      var steps = Math.max(1, Math.round(dt / SUBSTEP));
+      var h = dt / steps;
+      for (var i = 0; i < steps; i++) {
+        axis.vel += (-p.k * (axis.v - axis.target) - p.c * axis.vel) * h;
+        axis.v += axis.vel * h;
+      }
+      var settled = Math.abs(axis.v - axis.target) < 0.001 && Math.abs(axis.vel) < 0.02;
+      if (settled) {
+        axis.v = axis.target;
+        axis.vel = 0;
+      }
+      return settled;
+    }
+
+    function contentProgress() {
+      if (closing) return Math.min(1, Math.max(0, (axisX.v - 0.55) / 0.45));
+      return Math.min(1, Math.max(0, (Math.min(axisX.v, axisY.v) - 0.22) / 0.68));
+    }
+
+    function clearCompositorHints() {
+      el.style.willChange = "";
+      if (content) content.style.willChange = "";
+    }
+
+    function restoreTrigger() {
+      if (!trigger) return;
+      trigger.style.opacity = "";
+      trigger.style.pointerEvents = "";
+    }
+
+    function render() {
+      var py = axisY.v;
+      var px = axisX.v;
+      var waist = -0.055 * tanhApprox(axisY.vel * 0.22);
+      var rawSx = startSx + (1 - startSx) * px;
+      var sx = Math.max(0.06, rawSx * (1 + waist));
+      var sy = Math.max(0.06, startSy + (1 - startSy) * py);
+
+      var curW = target.width * sx;
+      var curH = target.height * sy;
+      var tx = anchorX * (target.width - curW) + driftX * (1 - py);
+      var ty = anchorY * (target.height - curH) + driftY * (1 - py);
+
+      el.style.transform = "translate3d(" + tx.toFixed(2) + "px, " + ty.toFixed(2) + "px, 0) scale(" +
+        sx.toFixed(4) + ", " + sy.toFixed(4) + ")";
+
+      if (!closing) {
+        el.style.opacity = "1";
+        if (trigger) {
+          var trigA = Math.max(0, 1 - Math.max(0, py) / 0.16);
+          trigger.style.opacity = trigA <= 0.001 ? "0" : trigA.toFixed(3);
+        }
+      } else {
+        var dropA = py >= 0.18 ? 1 : Math.max(0, py / 0.18);
+        el.style.opacity = dropA >= 0.999 ? "1" : dropA.toFixed(3);
+        if (trigger) {
+          var trigAC = py >= 0.18 ? 0 : Math.min(1, 1 - Math.max(0, py) / 0.18);
+          trigger.style.opacity = trigAC <= 0.001 ? "0" : (trigAC >= 0.999 ? "1" : trigAC.toFixed(3));
+        }
+      }
+
+      if (content) {
+        var cp = contentProgress();
+        content.style.opacity = cp >= 0.999 ? "1" : cp.toFixed(3);
+        var glideY = contentDir * 10 * (1 - cp);
+        var contentScale = 0.90 + 0.10 * cp;
+        content.style.transform = cp >= 0.999
+          ? ""
+          : "translate3d(0, " + glideY.toFixed(2) + "px, 0) scale(" + contentScale.toFixed(4) + ")";
+      }
+    }
+
+    function stopLoop() {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      last = 0;
+    }
+
+    function tick(now) {
+      var dt = last ? Math.min(0.032, (now - last) / 1000) : 1 / 60;
+      last = now;
+      var sxDone = stepAxis(axisX, dt);
+      var syDone = stepAxis(axisY, dt);
+      render();
+
+      if (sxDone && syDone) {
+        raf = 0;
+        last = 0;
+        if (!closing) {
+          el.style.transform = "";
+          el.style.opacity = "";
+          if (trigger) {
+            trigger.style.opacity = "0";
+            trigger.style.pointerEvents = "none";
+          }
+          if (content) {
+            content.style.opacity = "";
+            content.style.transform = "";
+          }
+        } else {
+          restoreTrigger();
+          if (trigger && typeof trigger.animate === "function" && !reducedMotion) {
+            trigger.animate(
+              [{ transform: "scale(0.95)" }, { transform: "scale(1.03)", offset: 0.45 }, { transform: "scale(1)" }],
+              { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+            );
+          }
+        }
+        clearCompositorHints();
+        var cb = done;
+        done = null;
+        if (cb) cb();
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    }
+
+    function startLoop() {
+      last = 0;
+      if (!raf) raf = requestAnimationFrame(tick);
+    }
+
+    function rectOf(source) {
+      return {
+        left: source.left,
+        top: source.top,
+        w: Math.max(1, source.width),
+        h: Math.max(1, source.height)
+      };
+    }
+
+    return {
+      open: function (source) {
+        var origin = rectOf(source);
+        var dw = target.width - origin.w;
+        var dh = target.height - origin.h;
+        anchorX = Math.abs(dw) > 0.5 ? Math.min(1, Math.max(0, (origin.left - target.left) / dw)) : 0.5;
+        anchorY = Math.abs(dh) > 0.5 ? Math.min(1, Math.max(0, (origin.top - target.top) / dh)) : 0;
+        startSx = Math.max(0.08, Math.min(1.5, origin.w / target.width));
+        startSy = Math.max(0.08, Math.min(1.5, origin.h / target.height));
+        var pinnedLeft0 = target.left + anchorX * (target.width - origin.w);
+        var pinnedTop0 = target.top + anchorY * (target.height - origin.h);
+        driftX = origin.left - pinnedLeft0;
+        driftY = origin.top - pinnedTop0;
+        contentDir = anchorY > 0.5 ? 1 : -1;
+
+        stopLoop();
+        done = null;
+        closing = false;
+
+        if (reducedMotion) {
+          axisX.v = 1; axisX.vel = 0; axisX.target = 1;
+          axisY.v = 1; axisY.vel = 0; axisY.target = 1;
+          el.style.transform = "";
+          clearCompositorHints();
+          restoreTrigger();
+          el.style.transition = "opacity 0.2s ease-out";
+          el.style.opacity = "0";
+          if (content) {
+            content.style.opacity = "1";
+            content.style.transform = "";
+          }
+          requestAnimationFrame(function () {
+            el.style.opacity = "1";
+          });
+          return;
+        }
+
+        el.style.transition = "";
+        el.style.transformOrigin = "0 0";
+        el.style.willChange = "transform, opacity";
+        if (content) {
+          content.style.transformOrigin = (anchorX * 100).toFixed(1) + "% " + (anchorY * 100).toFixed(1) + "%";
+          content.style.willChange = "transform, opacity";
+        }
+        if (trigger) trigger.style.pointerEvents = "none";
+
+        axisY.v = 0; axisY.vel = 0; axisY.target = 1;
+        axisY.duration = duration * 0.94;
+        axisY.bounce = bounce;
+
+        axisX.v = 0; axisX.vel = 0; axisX.target = 1;
+        axisX.duration = duration * 1.12;
+        axisX.bounce = Math.min(0.34, bounce + 0.04);
+
+        render();
+        startLoop();
+      },
+      close: function (finished) {
+        done = finished || null;
+        var finish = function () {
+          clearCompositorHints();
+          restoreTrigger();
+          var f = done;
+          done = null;
+          if (f) f();
+        };
+        if (reducedMotion) {
+          stopLoop();
+          restoreTrigger();
+          el.style.transition = "opacity 0.2s ease-out";
+          el.style.opacity = "0";
+          setTimeout(finish, 200);
+          return;
+        }
+        closing = true;
+        el.style.willChange = "transform, opacity";
+        if (content) content.style.willChange = "transform, opacity";
+        axisX.target = 0;
+        axisX.duration = duration * 0.62;
+        axisX.bounce = 0.06;
+        axisY.target = 0;
+        axisY.duration = duration * 0.74;
+        axisY.bounce = 0.06;
+        startLoop();
+      },
+      stop: function () {
+        stopLoop();
+        done = null;
+        clearCompositorHints();
+        restoreTrigger();
+      },
+      contentProgress: contentProgress
+    };
+  }
+
   /* ===================== 导出 ===================== */
   var api = {
     config: config,
@@ -705,6 +992,8 @@
     mountAll: function (root) { mountAll(root); bindPressables(root); },
     bindPressable: bindPressable,
     buildMaps: buildMaps,
+    menuFrame: menuFrame,
+    createMorph: createMorph,
     spring: function (state, opts) { return new Spring(state, opts); },
     velocityTracker: function () { return new VelocityTracker(); },
     rubberband: rubberband,

@@ -241,8 +241,8 @@
 
   <!-- 透明度滑块（iOS 27） -->
   <div class="lg-glass lg-squircle panel" id="panel">
-    <label>玻璃透明度 <span id="opLabel">默认</span></label>
-    <input type="range" id="opSlider" min="0" max="100" value="0"
+    <label>玻璃透明度 <span id="opLabel">60%（默认）</span></label>
+    <input type="range" id="opSlider" min="0" max="100" value="60"
            aria-label="玻璃透明度，0 为超清透，100 为完全着色">
   </div>
 
@@ -565,7 +565,7 @@
   op.addEventListener("input", function () {
     var t = op.value / 100;
     LG.setOpacity(t);
-    opLabel.textContent = t < 0.05 ? "超清透" : t > 0.95 ? "完全着色" : Math.round(t * 100) + "%";
+    opLabel.textContent = t < 0.05 ? "超清透" : t > 0.95 ? "完全着色" : Math.abs(t - 0.6) < 0.02 ? "60%（默认）" : Math.round(t * 100) + "%";
   });
 
   /* 不支持折射时给个提示 */

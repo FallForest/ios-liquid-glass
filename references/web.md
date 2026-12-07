@@ -25,9 +25,9 @@
 <script>LiquidGlass.mountAll();</script>
 ```
 
-`data-lg`：`regular`（默认，iOS 27 档位）/ `regular-26`（iOS 26 档位）/ `clear`。
-CSS 变量（可覆盖）：`--lg-blur`、`--lg-tint`、`--lg-refract`（折射峰值位移 px，JS 内 `scale = 2 × peak`）、`--lg-dispersion`（RGB 色散比例，默认 `0.065`）、`--lg-bezel`（边框折射带宽度 px，默认自动）、`--lg-saturate`（饱和度，默认 1.6）、`--lg-spec`（高光强度）、`--lg-edge`（暗边颜色）、`--lg-glare`（按压泛光强度 0–1，由 JS 写入）、`--lg-hover`（指针悬停流光强度 0–1，由 JS 写入）、`--lg-radius`、`--lg-shadow`。
-辅助工具类：`.lg-squircle`（面板/卡片/Sheet/侧栏专用连续曲率超椭圆）、`.lg-scroll-edge-top` / `.lg-scroll-edge-bottom`（三层渐进模糊滚动边缘）。
+`data-lg`：`regular`（默认，iOS 27 档位，`--lg-opacity` 默认 `0.6`）/ `regular-26`（iOS 26 档位）/ `clear`。
+CSS 变量（可覆盖）：`--lg-opacity`（默认 `0.6`，0 清透 → 1 全着色）、`--lg-blur`（默认 `calc(0.8px + var(--lg-opacity) * 6.8px)`；`.lg-popover` 为 `calc(1.2px + var(--lg-opacity) * 8.0px)`）、`--lg-tint`、`--lg-refract`（折射峰值位移 px，JS 内 `scale = 2 × peak`）、`--lg-dispersion`（RGB 色散比例）、`--lg-bezel`（边框折射带宽度 px，默认自动，`.lg-popover` 为 `28`）、`--lg-saturate`（饱和度，默认 `1.8`）、`--lg-spec`（位图高光强度，默认 `0` 以免双采样泛白）、`--lg-rim-spec`（矢量垂直上下 `1px` 高光环强度，浅色 `0.78` / 深色 `0.48`）、`--lg-edge`（暗边颜色）、`--lg-glare`（按压泛光强度 0–1，由 JS 写入）、`--lg-hover`（指针悬停流光强度 0–1，由 JS 写入）、`--lg-radius`、`--lg-shadow`。
+辅助工具类：`.lg-squircle`（面板/卡片/Sheet/侧栏专用连续曲率超椭圆）、`.lg-popover`（压在密集文字/表格上的浮层平衡扩散档位，60% 时 `blur 6.0px` / `alpha ~50%`）、`.lg-scroll-edge-top` / `.lg-scroll-edge-bottom`（三层渐进模糊滚动边缘）。
 
 iOS 27 透明度滑块：
 ```js
@@ -42,7 +42,7 @@ CSS 里 blur/tint/scale 都用 `calc()` 随 `--lg-opacity` 插值（见 css 文�
 ```
 `lg-pressable`：按下放大 + 触点泛光 + 果冻拉伸，松开弹簧回弹（参数见 motion.md）。
 
-## 弹簧
+## 弹簧与单水滴原地形变（createMorph）
 
 ```js
 const s = LiquidGlass.spring({ value: 0, velocity: 0 }, { duration: 0.45, bounce: 0.25 });
@@ -50,6 +50,17 @@ s.to(1, { velocity: pointerVelocity / distance });   // 保留速度，可打断
 s.on(v => el.style.transform = `translateX(${v * 200}px)`);
 ```
 手势工具：`LiquidGlass.velocityTracker()`、`LiquidGlass.rubberband(x, d)`、`LiquidGlass.project(pos, vel, rate)`，用法见 motion.md。
+
+菜单 / 弹出框 / 日期选择器从触发器长出时，直接用内置单水滴原地液态形变（Y 先行 + X 滞后 + 速度耦合束腰 + 触发器平滑接力与承接回弹）：
+```js
+const morph = LiquidGlass.createMorph(menuEl, {
+  content: contentEl,   // 后半段 0.90→1 渐显；收起前半段先清空
+  trigger: triggerEl,   // 1:1 覆盖起点，收起末段交叉淡入并轻回弹
+});
+morph.open(LiquidGlass.menuFrame(triggerEl));
+// 收起：morph.close(() => { open = false; });
+```
+`SVG stdDeviation` 与 CSS 降级保持 `1:1`（`B = Math.max(0.2, blurPx)`，禁止除以 2），`filterPool`（24 项 LRU）+ `Image.decode()` 保证冷首次打开不闪不透明灰块、后续打开第 0 帧即连续 `refract`。
 
 ## 融合（goo）
 

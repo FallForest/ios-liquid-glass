@@ -96,7 +96,7 @@ x = 超出量, d = 尺寸（滚动方向的视口长度）, c = 系数
   - 在单个 rAF 循环内同步积分双轴弹簧：主轴 `axisY`（`0.94×duration, bounce 0.28`）先行拉出，侧轴 `axisX`（`1.12×duration, bounce 0.32`）略微滞后并受主轴速度耦合产生轻微束腰（`waist = -0.055 · tanh(velY · 0.22)`），呈现水珠受挤压拉伸再横向蓬松舒展的液态张力；
   - 锚定角始终精确钉在原按钮角点，内容在后半段从 `0.90 → 1` 顺着展开方向轻滑淡入
 - **水珠聚合收起（"水珠聚合"）**：内容在收起前半段迅速清空（只留纯液态玻璃水珠），`axisX` 先向内收拢（`0.62×`），`axisY` 紧随其后 1:1 聚合落回原按钮几何轮廓，末段交叉淡入原触发器并给原按钮一个极轻的**承接回弹**（`scale 0.95 → 1.03 → 1`）
-- **Web 性能要点**：双轴弹簧在**同一个 rAF 循环**内积分并合并为每 rAF 只写 1 次 DOM；全程仅驱动 `transform` 与 `opacity`（禁止 `rotateX` 硬翻板或逐帧改写 `border-radius`），静止落定后清除 inline `transform`/`will-change` 并自动挂载真实 SVG 光学折射，收起前卸载
+- **Web 性能与光学一致性要点**：直接复用 `LiquidGlass.createMorph(menuEl, { content, trigger })` 与 `LiquidGlass.menuFrame(triggerEl)`；双轴弹簧在**同一个 rAF 循环**内积分并合并为每 rAF 只写 1 次 DOM；全程仅驱动 `transform` 与 `opacity`（禁止 `rotateX` 硬翻板或逐帧改写 `border-radius`）。`.lg-popover` 浮层通过 `filterPool`（24 项 LRU 缓存）+ `Image.decode()` 门控**持续保持在 `refract` 模式**（冷首次打开在解码前保留 CSS `backdrop-filter`，绝不出现 `t=0ms` 不透明灰块；再次打开从第 0 帧起直接命中已解码 `<filter>`，静止落定后只清 inline `transform`/`will-change`，不切模式不跳闪）。
 
 ### 玻璃融合 / 分离（metaball）
 - 两块玻璃距离 < spacing 时，中间长出"桥"连接；距离增大时桥变细、拉丝、断开（断开瞬间两侧轻微回弹）
